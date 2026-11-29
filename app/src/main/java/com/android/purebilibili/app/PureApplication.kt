@@ -1,0 +1,994 @@
+// 文件路径: app/PureApplication.kt
+package com.android.purebilibili.app
+
+import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import coil3.network.cachecontrol.CacheControlCacheStrategy
+import coil3.disk.directory
+import coil3.request.addLastModifiedToFileCacheKey
+import coil3.request.maxBitmapSize
+
+import coil3.request.crossfade
+import coil3.request.allowRgb565
+
+import android.app.Application
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.ComponentCallbacks2
+import android.content.ComponentName
+import android.content.Context
+import android.content.res.Configuration
+import android.os.Build
+import android.os.StrictMode
+import androidx.compose.foundation.ComposeFoundationFlags
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.ui.ComposeUiFlags
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.profileinstaller.ProfileInstaller
+import com.android.purebilibili.BuildConfig
+import coil3.ImageLoader
+import com.android.purebilibili.core.ui.components.biliImagePlaceholders
+import coil3.SingletonImageLoader
+import coil3.gif.GifDecoder
+import coil3.gif.AnimatedImageDecoder
+import coil3.disk.DiskCache
+import coil3.memory.MemoryCache
+import coil3.request.CachePolicy
+import com.android.purebilibili.core.coroutines.AppScope
+import com.android.purebilibili.core.lifecycle.BackgroundManager
+import com.android.purebilibili.core.lifecycle.BACKGROUND_COVER_COLOR_CACHE_MAX_ENTRIES
+import com.android.purebilibili.core.ui.components.AppPageImageMemory
+import com.android.purebilibili.core.lifecycle.BackgroundImageCacheBudget
+import com.android.purebilibili.core.network.NetworkModule
+import com.android.purebilibili.core.network.WbiKeyManager
+import com.android.purebilibili.core.plugin.PluginManager
+import com.android.purebilibili.core.store.DEFAULT_ANALYTICS_ENABLED
+import com.android.purebilibili.core.store.DEFAULT_CRASH_TRACKING_ENABLED
+import com.android.purebilibili.core.store.SettingsManager
+import com.android.purebilibili.core.store.TokenManager
+import com.android.purebilibili.core.store.allManagedAppIconLauncherAliases
+import com.android.purebilibili.core.store.DEFAULT_APP_ICON_KEY
+import com.android.purebilibili.core.store.AppIconAppearance
+import com.android.purebilibili.core.store.normalizeAppIconKey
+import com.android.purebilibili.core.store.resolveAppIconLauncherAlias
+import com.android.purebilibili.core.store.supportsAppIconAppearance
+import com.android.purebilibili.core.util.AnalyticsHelper
+import com.android.purebilibili.core.util.CacheUtils
+import com.android.purebilibili.core.util.CrashReporter
+import com.android.purebilibili.core.util.LogCollector
+import com.android.purebilibili.core.util.Logger
+import com.android.purebilibili.feature.agreement.UserAgreementStore
+import com.android.purebilibili.feature.agreement.shouldEnableStartupTelemetry
+import com.android.purebilibili.feature.settings.applyAppLanguage
+import com.android.purebilibili.feature.settings.AppThemeMode
+import com.android.purebilibili.feature.settings.resolveThemeModePreference
+import com.android.purebilibili.feature.plugin.AdFilterPlugin
+import com.android.purebilibili.feature.plugin.Anime4KPlugin
+import com.android.purebilibili.feature.plugin.CdnRegionPlugin
+import com.android.purebilibili.feature.plugin.DanmakuEnhancePlugin
+import com.android.purebilibili.feature.plugin.EyeProtectionPlugin
+import com.android.purebilibili.feature.plugin.HomeFeedAnonymizerPlugin
+import com.android.purebilibili.feature.plugin.SponsorBlockPlugin
+import com.android.purebilibili.feature.plugin.dlna.DlnaCastPlugin
+import com.android.purebilibili.feature.plugin.googlecast.GoogleCastPlugin
+import com.android.purebilibili.feature.plugin.TodayWatchPlugin
+import com.android.purebilibili.feature.settings.share.SettingsShareService
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
+
+internal fun shouldRefreshLauncherIconForNightModeChange(
+    previousUiMode: Int,
+    currentUiMode: Int
+): Boolean {
+    val previousNightMode = previousUiMode and Configuration.UI_MODE_NIGHT_MASK
+    val currentNightMode = currentUiMode and Configuration.UI_MODE_NIGHT_MASK
+    return previousNightMode != currentNightMode
+}
+
+//  实现 SingletonImageLoader.Factory 以提供自定义 Coil 配置
+//  实现 ComponentCallbacks2 响应系统内存警告
+class PureApplication : Application(), SingletonImageLoader.Factory, ComponentCallbacks2 {
+    
+    companion object {
+        lateinit var instance: PureApplication
+            private set
+    }
+
+    //  保存 ImageLoader 引用以便在 onTrimMemory 中使用
+    private var _imageLoader: ImageLoader? = null
+    private var imageMemoryBudget: BackgroundImageCacheBudget? = null
+    private var deepBackgroundTrimJob: kotlinx.coroutines.Job? = null
+    private var fairMemoryTrimReceiver: android.content.BroadcastReceiver? = null
+    private var launcherIconUiModeSnapshot: Int? = null
+    private val telemetryInitialized = AtomicBoolean(false)
+
+    private val backgroundImageTrimListener = object : BackgroundManager.BackgroundStateListener {
+        override fun onEnterBackground() {
+            // 系统可能在延迟任务前冻结进程，进入后台时就收紧预算并释放可重建缓存。
+            if (StartupRecovery.isRecoveryMode) return
+            // 转场离屏快照与源卡位图仅用于前后台可见时的开合动画，切后台即可释放。
+            releaseTransitionVisualCaches()
+            // 即使当前处于 PiP 过渡豁免窗口，可重建数据缓存与 15 秒深度后台回收仍需照常安排；
+            // 避免 pendingPlaybackRoutePip 瞬态标志导致整次后台驻留跳过回收。
+            releaseBackgroundPageImages()
+            releaseRebuildableMemoryCaches()
+            scheduleDeepBackgroundMemoryTrim()
+        }
+
+        override fun onEnterForeground() {
+            deepBackgroundTrimJob?.cancel()
+            deepBackgroundTrimJob = null
+            imageMemoryBudget?.foreground()
+            AppPageImageMemory.resume()
+        }
+    }
+
+    private fun scheduleDeepBackgroundMemoryTrim() {
+        deepBackgroundTrimJob?.cancel()
+        // 持续驻留后台超过 15 秒后进一步清空图片强缓存、闲置播放器缓冲与空闲连接，
+        // 避免大内存设备上系统迟迟不发 TRIM_MEMORY_BACKGROUND 导致后台体积长期居高不下。
+        deepBackgroundTrimJob = AppScope.ioScope.launch {
+            delay(15_000L)
+            val shouldEvictIdleConnections = kotlinx.coroutines.withContext(Dispatchers.Main.immediate) {
+                if (!BackgroundManager.isInBackground) return@withContext false
+                val miniPlayer = com.android.purebilibili.feature.video.player.MiniPlayerManager.getInstanceOrNull()
+                if (miniPlayer?.shouldKeepPlaybackForPipTransition() == true) return@withContext false
+                releaseTransitionVisualCaches()
+                releaseBackgroundPageImages()
+                com.android.purebilibili.core.util.CardPositionManager.clear()
+                _imageLoader?.memoryCache?.clear()
+                com.android.purebilibili.core.plugin.feed.PublicContentImageLoader.clearMemoryCache()
+                com.android.purebilibili.feature.video.danmaku.DanmakuSessionFactory.trimCachesForBackground()
+                releaseRebuildableMemoryCaches()
+                miniPlayer?.onMemoryPressureTrim(
+                    level = ComponentCallbacks2.TRIM_MEMORY_BACKGROUND,
+                    requestIdlePlaybackRelease = true,
+                )
+                val isAudioPlaying = miniPlayer?.let { it.isActive && it.player?.isPlaying == true } ?: false
+                !isAudioPlaying
+            }
+            if (shouldEvictIdleConnections) {
+                NetworkModule.evictIdleConnections()
+            }
+        }
+    }
+
+    private fun releaseTransitionVisualCaches() {
+        com.android.purebilibili.core.ui.transition.VideoCardTransitionSnapshotRegistry.releaseAll()
+        com.android.purebilibili.core.util.CardPositionManager.clearNativeVideoCardLayers()
+    }
+
+    private fun releasePageImageReferences() {
+        if (!AppPageImageMemory.released) AppPageImageMemory.release()
+    }
+
+    private fun releaseBackgroundPageImages(): Boolean {
+        if (!BackgroundManager.isInBackground ||
+            com.android.purebilibili.feature.video.player.MiniPlayerManager.getInstanceOrNull()
+                ?.shouldKeepPlaybackForPipTransition() == true
+        ) return false
+        releasePageImageReferences()
+        imageMemoryBudget?.background()
+        com.android.purebilibili.core.plugin.feed.PublicContentImageLoader.trimMemory(clear = false)
+        return true
+    }
+
+    private val telemetryListener by lazy {
+        PureApplicationRuntimeConfig.createTelemetryBackgroundStateListener()
+    }
+
+    private val startupOrchestrator by lazy { AppStartupOrchestrator() }
+    
+    //  Coil 图片加载器 - 优化内存和磁盘缓存
+    override fun newImageLoader(context: android.content.Context): ImageLoader {
+        val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+        val legacyDevice = PureApplicationRuntimeConfig.isLegacyLowEndDevice(
+            memoryClassMb = activityManager.memoryClass,
+            sdkInt = android.os.Build.VERSION.SDK_INT,
+            isLowRamDevice = activityManager.isLowRamDevice
+        )
+        val memoryCacheBytes = PureApplicationRuntimeConfig.resolveImageMemoryCacheMaxBytes(
+            memoryClassMb = activityManager.memoryClass,
+            isLowRamDevice = activityManager.isLowRamDevice
+        )
+        val diskCacheBytes = 100L * 1024 * 1024
+        // 图片使用独立调度预算；离屏预加载另行串行让位，避免大量图片同时争用带宽。
+        val imageCallFactory = NetworkModule.okHttpClient.newBuilder()
+            .dispatcher(
+                okhttp3.Dispatcher().apply {
+                    maxRequests = if (legacyDevice) 12 else 32
+                    maxRequestsPerHost = if (legacyDevice) 6 else 16
+                }
+            )
+            .build()
+        return ImageLoader.Builder(this)
+            .biliImagePlaceholders(context)
+            .components {
+                add(com.android.purebilibili.core.util.BiliImageQualityInterceptor())
+                // 共享网络客户端及 DNS 策略，保留 HTTP 缓存头语义。
+                add(
+                    OkHttpNetworkFetcherFactory(
+                        callFactory = { imageCallFactory },
+                        cacheStrategy = { CacheControlCacheStrategy() },
+                    )
+                )
+                if (Build.VERSION.SDK_INT >= 28) {
+                    add(AnimatedImageDecoder.Factory())
+                } else {
+                    add(GifDecoder.Factory())
+                }
+            }
+            //  内存缓存预算（移动/平板主仓）
+            .memoryCache {
+                MemoryCache.Builder()
+                    .maxSizeBytes(memoryCacheBytes)
+                    .build()
+            }
+            //  磁盘缓存预算（移动/平板主仓）
+            .diskCache {
+                DiskCache.Builder()
+                    .directory(cacheDir.resolve("image_cache"))
+                    .maxSizeBytes(diskCacheBytes)
+                    .build()
+            }
+            // 显示用位图必须低于 Android Canvas 的单次绘制上限。长图与雪碧图按比例采样。
+            .addLastModifiedToFileCacheKey(true)
+            .maxBitmapSize(coil3.size.Size(4608, 4608))
+            //  优先使用缓存
+            .memoryCachePolicy(CachePolicy.ENABLED)
+            .diskCachePolicy(CachePolicy.ENABLED)
+            // 保留完整颜色精度；内存由按显示尺寸采样和缓存预算控制。
+            .allowRgb565(legacyDevice)
+            .crossfade(!legacyDevice)
+            .build()
+            .also {
+                _imageLoader = it
+                imageMemoryBudget = it.memoryCache?.let(::BackgroundImageCacheBudget)
+                if (BackgroundManager.isInBackground &&
+                    com.android.purebilibili.feature.video.player.MiniPlayerManager.getInstanceOrNull()
+                        ?.shouldKeepPlaybackForPipTransition() != true
+                ) {
+                    imageMemoryBudget?.background()
+                }
+            }
+    }
+    
+    @OptIn(
+        ExperimentalComposeUiApi::class,
+        ExperimentalFoundationApi::class,
+        dev.chrisbanes.haze.ExperimentalHazeApi::class,
+    )
+    override fun onCreate() {
+        instance = this
+        // 让 core-data 等下层模块的日志也进同一份日志文件（它们不能反向依赖 Logger）。
+        com.android.purebilibili.core.util.CoreLogger.sink = { tag, message ->
+            com.android.purebilibili.core.util.Logger.d(tag, message)
+        }
+        if (com.android.purebilibili.feature.message.notification.isLightweightServiceProcess(this)) {
+            super.onCreate()
+            com.android.purebilibili.feature.message.notification.initializeMessageNotificationProcess(this)
+            return
+        }
+
+        ComposeUiFlags.isMediaQueryIntegrationEnabled = true
+
+        // 在效果节点挂载前开放官方窗口背景渲染；只有显式选择窗口背景的
+        // 同窗口入口参与，指定源采样和 Miuix 渐进模糊继续使用各自路径。
+        dev.chrisbanes.haze.HazeFeatureFlags.isPlatformBackdropEnabled = true
+
+        // Compose 1.13's staggered-grid cache-window prefetch can assign an invalid lane
+        // after rapid scroll-to-top and subsequent scrolling. Keep the established prefetcher
+        // until the upstream cache-window path is safe for this feed.
+        ComposeFoundationFlags.isUsingCacheWindowInStaggeredGrids = false
+
+        // The matching release stack trace resolves to LazyGridKt.keepAroundItems (line 507)
+        // calling LazyGridSpanLayoutProvider.getLineConfiguration with an invalid cache line.
+        // Regular grids need their own fallback: the staggered-grid flag above does not apply.
+        // Retain normal line prefetching while bypassing the default cache-window keepAround path.
+        ComposeFoundationFlags.isPreferDefaultCacheWindowOverPrefetchStrategyLazyGrid = false
+        // 从0.9.4迁移：LazyList侧等价fallback
+        ComposeFoundationFlags.isPreferDefaultCacheWindowOverPrefetchStrategyLazyList = false
+
+        // Install the local crash path before theme, StrictMode, or any other startup work. This
+        // ensures even an early initialization exception has a private snapshot for feedback.
+        LogCollector.init(this)
+        com.android.purebilibili.core.performance.ProcessExitContextRecorder.initialize(this)
+        CrashReporter.installGlobalExceptionHandler()
+        // Apply stored collection choices before startup work or the first screen can report.
+        val agreementAccepted = UserAgreementStore.isAccepted(this)
+        CrashReporter.prepare(
+            shouldEnableStartupTelemetry(
+                agreementAccepted = agreementAccepted,
+                preferenceEnabled = getSharedPreferences("crash_tracking", Context.MODE_PRIVATE)
+                    .getBoolean("enabled", DEFAULT_CRASH_TRACKING_ENABLED),
+            )
+        )
+        AnalyticsHelper.prepare(
+            this,
+            shouldEnableStartupTelemetry(
+                agreementAccepted = agreementAccepted,
+                preferenceEnabled = getSharedPreferences("analytics_tracking", Context.MODE_PRIVATE)
+                    .getBoolean("enabled", DEFAULT_ANALYTICS_ENABLED),
+            )
+        )
+        StartupRecovery.beginLaunch(this)
+        if (StartupRecovery.isRecoveryMode) {
+            super.onCreate()
+            return
+        }
+        Logger.init(this)
+        com.android.purebilibili.core.store.ContentFilterRules.prepareProcessCollector()
+        AppScope.ioScope.launch {
+            com.android.purebilibili.core.plugin.PluginManager.awaitPluginReady(
+                com.android.purebilibili.core.plugin.BuiltinPluginIds.FEED_FILTER,
+                awaitContentRules = false,
+            )
+            com.android.purebilibili.core.store.ContentFilterRules.collect(
+                this@PureApplication,
+                com.android.purebilibili.data.repository.BlockedUpRepository.getInstance(this@PureApplication)
+                    .getAllBlockedUps().map { users -> users.map { it.mid }.toSet() },
+            )
+        }
+        val commentChecks = com.android.purebilibili.core.coroutines.AccountScopedRequests(AppScope.mainScope)
+        commentChecks.observe {}
+        com.android.purebilibili.data.repository.CommentRepository.onCommentPosted =
+            { reply, oid, type, root, parent, message, account ->
+                AppScope.mainScope.launch {
+                    if (!commentChecks.isCurrent(account)) return@launch
+                    commentChecks.awaitCurrentIdentity()
+                    if (!commentChecks.isCurrent(account)) return@launch
+                    commentChecks.launch {
+                        com.android.purebilibili.feature.comment.visibility.checkPostedComment(
+                            this@PureApplication, account, reply, oid, type, root, parent, message,
+                        )
+                    }
+                }
+            }
+        // 预热启动任务(wbi_key_restore)要在主线程同步读的 SP 文件:
+        // IO 线程提前触发磁盘加载,主线程执行恢复时通常已命中内存缓存。
+        AppScope.ioScope.launch {
+            com.android.purebilibili.core.network.WbiKeyManager.prewarmStorage(this@PureApplication)
+        }
+        // 系统退出 Trace 的读取与脱敏可能很慢，不能阻塞 Application.onCreate。
+        AppScope.ioScope.launch {
+            com.android.purebilibili.core.performance.Android17Diagnostics
+                .persistLatestAbnormalExitSnapshot(this@PureApplication)
+        }
+
+        // StrictMode 必须装在任何业务代码之前，否则紧接着的 applyThemePreference()
+        // 里那次同步偏好读取就漏检了——而那恰恰是最该被看见的一处。
+        installStrictModeForDebugBuilds()
+
+        //  [关键] 必须在 super.onCreate() 之前设置！
+        // 这样系统在初始化时就能读取到正确的夜间模式配置
+        // 新用户内置默认值不再阻塞主线程:profile 不含 theme_mode/语言键,
+        // applyThemePreference 不依赖它;应用动作移入 initializeNormalRuntime 的
+        // 后台协程,并与首页视觉默认值迁移串行,保证内置 profile 先落地。
+        applyThemePreference()
+        
+        super.onCreate()
+        com.android.purebilibili.core.store.DataSaverState.get(this)
+        initializeNormalRuntime()
+    }
+
+    /** Called only by the private recovery Activity after an explicit user retry. */
+    internal fun retryStartupFromRecovery() {
+        if (!StartupRecovery.isRecoveryMode) return
+        StartupRecovery.prepareRetry(this)
+        Logger.init(this)
+        installStrictModeForDebugBuilds()
+        applyThemePreference()
+        initializeNormalRuntime()
+    }
+
+    private fun initializeNormalRuntime() {
+        fairMemoryTrimReceiver?.let { unregisterReceiver(it) }
+        fairMemoryTrimReceiver = com.android.purebilibili.core.lifecycle.registerFairMemoryReceiver(
+            context = this,
+            scope = AppScope.ioScope,
+            trim = {
+                kotlinx.coroutines.withContext(Dispatchers.Main.immediate) {
+                    releaseTransitionVisualCaches()
+                    releaseBackgroundPageImages()
+                    _imageLoader?.memoryCache?.clear()
+                    com.android.purebilibili.core.plugin.feed.PublicContentImageLoader.clearMemoryCache()
+                    com.android.purebilibili.feature.video.danmaku.DanmakuSessionFactory.trimCachesForBackground()
+                }
+                releaseRebuildableMemoryCaches()
+                // 预警只清可重建缓存，不重置播放器、音频会话、画中画或活跃网络连接。
+            },
+            checkpoint = {
+                val (navigation, playback, accountMid) = kotlinx.coroutines.withContext(Dispatchers.Main.immediate) {
+                    val playback = com.android.purebilibili.feature.video.player.MiniPlayerManager.getInstanceOrNull()
+                        ?.captureForMemoryTermination()
+                    val episodeId = com.android.purebilibili.feature.video.player.PlaylistManager.getCurrentItem()
+                        ?.takeIf { it.bvid == playback?.bvid && it.cid == playback?.cid }?.epId
+                    Triple(
+                        com.android.purebilibili.core.lifecycle.FairMemoryNavigationRegistry.capture()?.let {
+                            com.android.purebilibili.core.lifecycle.withFairMemoryPlaybackPosition(it, playback, episodeId)
+                        },
+                        playback,
+                        TokenManager.midCache ?: 0L,
+                    )
+                }
+                com.android.purebilibili.feature.video.player.PlaylistManager.checkpointForMemoryTermination()
+                if (playback != null) {
+                    com.android.purebilibili.core.store.AudioPlaybackProgressStore.save(this, playback)
+                }
+                com.android.purebilibili.core.lifecycle.FairMemoryRecoveryStore.save(
+                    this, navigation, accountMid, NetworkModule.playbackAccount()?.mid ?: accountMid,
+                )
+            },
+        )
+        AppScope.ioScope.launch {
+            com.android.purebilibili.feature.audio.player.SystemMediaPreferences.observe(this@PureApplication)
+        }
+        launcherIconUiModeSnapshot = resources.configuration.uiMode
+        AppScope.ioScope.launch {
+            CacheUtils.clearCacheAutomaticallyIfDue(this@PureApplication)
+        }
+        AppScope.ioScope.launch {
+            com.android.purebilibili.core.store.GithubMirrorStore.save(
+                this@PureApplication,
+                SettingsManager.getAppUpdateMirrorPreference(this@PureApplication).first(),
+            )
+        }
+
+        // 启动即确保首页视觉默认值生效：底栏悬浮 + 液态玻璃 + 顶部模糊
+        // 冷启动路径不阻塞主线程，迁移改为后台执行。
+        // 首次运行的内置默认 profile 在同一协程内先于该迁移应用（串行），
+        // 保证最终生效的是内置 profile 的取值,与旧的同步路径语义一致。
+        if (PureApplicationRuntimeConfig.shouldBlockStartupForHomeVisualDefaultsMigration()) {
+            runBlocking(Dispatchers.IO) {
+                SettingsShareService(this@PureApplication)
+                    .applyBundledDefaultIfNeeded()
+                SettingsManager.ensureHomeVisualDefaults(this@PureApplication)
+            }
+        } else {
+            AppScope.ioScope.launch {
+                SettingsShareService(this@PureApplication)
+                    .applyBundledDefaultIfNeeded()
+                SettingsManager.ensureHomeVisualDefaults(this@PureApplication)
+            }
+        }
+        startupOrchestrator.runImmediate(::runStartupTask)
+        startupOrchestrator.scheduleDeferred(::runStartupTask)
+    }
+
+    /**
+     * debug 包启用 StrictMode。
+     *
+     * 此前全仓 **0 处 StrictMode 引用**，意味着主线程磁盘 I/O 在开发期永远不会自动
+     * 暴露，只能靠人肉 review 抓。这是「性能优化在盲打」的第三条证据——另两条是
+     * Baseline Profile 从未产出产物、Compose 指标被注释掉。
+     *
+     * 刻意用 [StrictMode.ThreadPolicy.Builder.penaltyLog] 而不是 `penaltyDeath()`：
+     * 现存违规的数量还未知（`SettingsManager` 的 `*Sync` 家族在 core/store 之外就有
+     * 76 个调用点），直接 death 会让 debug 包起不来，结果必然是有人把整段删掉。
+     * 等这批清干净后，再单独把 `detectDiskReads` 升级为 death 并配棘轮。
+     *
+     * 只在 debug 生效：release/smooth 包不受任何影响，这段在 R8 下会被整体裁掉。
+     */
+    private fun installStrictModeForDebugBuilds() {
+        if (!BuildConfig.DEBUG) return
+
+        StrictMode.setThreadPolicy(
+            StrictMode.ThreadPolicy.Builder()
+                .detectDiskReads()
+                .detectDiskWrites()
+                .detectNetwork()
+                .penaltyLog()
+                .build()
+        )
+        StrictMode.setVmPolicy(
+            StrictMode.VmPolicy.Builder()
+                .detectLeakedClosableObjects()
+                .detectLeakedSqlLiteObjects()
+                .penaltyLog()
+                .build()
+        )
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        val previousUiMode = launcherIconUiModeSnapshot
+        super.onConfigurationChanged(newConfig)
+        if (com.android.purebilibili.feature.message.notification.isLightweightServiceProcess(this)) return
+        if (StartupRecovery.isRecoveryMode) return
+        launcherIconUiModeSnapshot = newConfig.uiMode
+        if (
+            previousUiMode != null &&
+            shouldRefreshLauncherIconForNightModeChange(previousUiMode, newConfig.uiMode)
+        ) {
+            refreshActiveLauncherAliasForNightMode()
+        }
+    }
+
+    private fun runStartupTask(task: AppStartupTask) {
+        Logger.recordStartupStage(task.id)
+        when (task.id) {
+            "plugin_manager_context_init" -> PluginManager.initialize(this)
+            "network_module_init" -> {
+                NetworkModule.init(
+                    this,
+                    com.android.purebilibili.core.network.CoreNetworkConfig(
+                        debug = BuildConfig.DEBUG,
+                        allowHardcodedDnsFallback = BuildConfig.ALLOW_HARDCODED_DNS_FALLBACK,
+                        log = { level, tag, message, error ->
+                            when (level) {
+                                "D" -> com.android.purebilibili.core.util.Logger.d(tag, message)
+                                "W" -> com.android.purebilibili.core.util.Logger.w(tag, message, error)
+                                "E" -> com.android.purebilibili.core.util.Logger.e(tag, message, error)
+                            }
+                        },
+                        reportApiError = { endpoint, code, message ->
+                            com.android.purebilibili.core.util.CrashReporter.reportApiError(
+                                endpoint = endpoint, httpCode = code, errorMessage = message,
+                            )
+                        },
+                        isPrivacyModeEnabled = SettingsManager::isPrivacyModeEnabledSync,
+                    ),
+                )
+                AppScope.ioScope.launch {
+                    NetworkModule.prewarmCoreHosts()
+                }
+            }
+            "token_manager_init" -> TokenManager.init(this)
+            "wbi_key_restore" -> WbiKeyManager.restoreFromStorage(this)
+            "video_repository_init" -> com.android.purebilibili.data.repository.VideoRepository.init(this)
+            "background_manager_init" -> {
+                BackgroundManager.init(this)
+                BackgroundManager.addListener(backgroundImageTrimListener)
+            }
+            "player_settings_cache_init" -> com.android.purebilibili.core.store.PlayerSettingsCache.init(this)
+            "notification_channel_init" -> createNotificationChannel()
+            "message_notification_sync" -> AppScope.ioScope.launch {
+                try {
+                    com.android.purebilibili.feature.message.notification.MessageNotificationSync.sync(this@PureApplication)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Logger.e("MessageNotification", "Unable to restore notification scheduling", e)
+                }
+            }
+            "playlist_restore" -> initPlaylistRestoreNow()
+            "telemetry_init" -> initTelemetryNow()
+            "plugin_init" -> initPluginStackNow()
+            "dex2oat_profile_install" -> requestDex2OatProfileInstallNow()
+        }
+    }
+
+    private fun initPlaylistRestoreNow() {
+        AppScope.ioScope.launch {
+            com.android.purebilibili.feature.video.player.PlaylistManager.init(this@PureApplication)
+            kotlinx.coroutines.withContext(Dispatchers.Main.immediate) {
+                com.android.purebilibili.feature.video.player.MiniPlayerManager.getInstance(this@PureApplication)
+                    .recoverRemoteAudioIfPresent()
+            }
+        }
+    }
+
+    private fun initTelemetryNow() {
+        if (!UserAgreementStore.isAccepted(this)) return
+        if (!telemetryInitialized.compareAndSet(false, true)) return
+        initCrashlytics()
+        val crashDiagnosticsEnabled = getSharedPreferences("crash_tracking", Context.MODE_PRIVATE)
+            .getBoolean("enabled", DEFAULT_CRASH_TRACKING_ENABLED)
+        com.android.purebilibili.core.performance.Android17Diagnostics.initialize(
+            this,
+            crashDiagnosticsEnabled
+        )
+        initAnalytics()
+        attachTelemetryListener()
+    }
+
+    fun onUserAgreementAccepted(
+        crashTrackingEnabled: Boolean,
+        analyticsEnabled: Boolean,
+    ) {
+        initTelemetryNow()
+        CrashReporter.setEnabled(crashTrackingEnabled)
+        com.android.purebilibili.core.performance.Android17Diagnostics.updateEnabled(
+            this,
+            crashTrackingEnabled,
+        )
+        AnalyticsHelper.setEnabled(analyticsEnabled)
+    }
+
+    private fun initPluginStackNow() {
+        PluginManager.register(SponsorBlockPlugin())
+        PluginManager.register(AdFilterPlugin())
+        PluginManager.register(Anime4KPlugin())
+        PluginManager.register(DanmakuEnhancePlugin())
+        PluginManager.register(EyeProtectionPlugin())
+        PluginManager.register(TodayWatchPlugin())
+        PluginManager.register(CdnRegionPlugin())
+        PluginManager.register(HomeFeedAnonymizerPlugin())
+        PluginManager.register(DlnaCastPlugin())
+        PluginManager.register(GoogleCastPlugin())
+        //  [BiliPai 移植] 推荐流过滤(默认关闭, 可在插件中心启用)
+        PluginManager.register(com.android.purebilibili.feature.plugin.BiliPaiFeedFilterPlugin())
+        PluginManager.register(com.android.purebilibili.feature.plugin.SubscriptionFeedPlugin())
+        com.android.purebilibili.core.input.gamepad.GamepadControlEngine.initialize(this)
+        PluginManager.register(com.android.purebilibili.feature.plugin.GamepadControlPlugin())
+        Logger.d(PureApplicationRuntimeConfig.TAG, " Plugin system initialized with 13 built-in plugins")
+
+        AppScope.ioScope.launch {
+            com.android.purebilibili.core.plugin.json.JsonPluginManager.initialize(this@PureApplication)
+            Logger.d(PureApplicationRuntimeConfig.TAG, " JSON plugin system initialized")
+        }
+
+        AppScope.ioScope.launch {
+            com.android.purebilibili.feature.download.DownloadManager.init(this@PureApplication)
+            com.android.purebilibili.feature.download.DownloadManager.observeDownloadPath(this@PureApplication)
+        }
+
+        AppScope.ioScope.launch {
+            SettingsManager.forceDanmakuDefaults(this@PureApplication)
+        }
+
+        syncAppIconState()
+    }
+
+    private fun requestDex2OatProfileInstallNow() {
+        AppScope.ioScope.launch {
+            runCatching {
+                ProfileInstaller.writeProfile(this@PureApplication)
+            }.onSuccess {
+                Logger.d(PureApplicationRuntimeConfig.TAG, "📦 Requested ART profile installation for dex2oat")
+            }.onFailure { throwable ->
+                Logger.w(PureApplicationRuntimeConfig.TAG, "⚠️ ART profile installation request failed", throwable)
+            }
+        }
+    }
+
+    private fun attachTelemetryListener() {
+        // 监听全局前后台状态，增强会话与崩溃上下文
+        BackgroundManager.addListener(telemetryListener)
+        if (!BackgroundManager.isInBackground) {
+            AnalyticsHelper.onAppForeground()
+            CrashReporter.setAppForegroundState(true)
+        }
+    }
+    
+    //  初始化 Firebase Crashlytics
+    private fun initCrashlytics() {
+        try {
+            //  读取用户设置（默认开启）
+            val prefs = getSharedPreferences("crash_tracking", Context.MODE_PRIVATE)
+            val enabled = prefs.getBoolean("enabled", DEFAULT_CRASH_TRACKING_ENABLED)
+            
+            CrashReporter.setEnabled(enabled)
+            CrashReporter.init(this)
+            CrashReporter.installGlobalExceptionHandler()
+            
+            if (enabled) {
+                CrashReporter.syncUserContext(
+                    mid = TokenManager.midCache,
+                    isVip = TokenManager.isVipCache,
+                    privacyModeEnabled = SettingsManager.isPrivacyModeEnabledSync(this)
+                )
+            }
+            
+            Logger.d(PureApplicationRuntimeConfig.TAG, " Firebase Crashlytics initialized (enabled=$enabled)")
+        } catch (e: Exception) {
+            android.util.Log.e(PureApplicationRuntimeConfig.TAG, "Failed to init Crashlytics", e)
+        }
+    }
+    
+    // � 初始化 Firebase Analytics
+    private fun initAnalytics() {
+        try {
+            //  读取用户设置（默认开启）
+            val prefs = getSharedPreferences("analytics_tracking", Context.MODE_PRIVATE)
+            val enabled = prefs.getBoolean("enabled", DEFAULT_ANALYTICS_ENABLED)
+            
+            //  根据用户设置启用/禁用 Analytics
+            AnalyticsHelper.init(this, enabled)
+            
+            if (enabled) {
+                AnalyticsHelper.syncUserContext(
+                    mid = TokenManager.midCache,
+                    isVip = TokenManager.isVipCache,
+                    privacyModeEnabled = SettingsManager.isPrivacyModeEnabledSync(this)
+                )
+                // 记录应用打开事件
+                AnalyticsHelper.logAppOpen()
+                AnalyticsHelper.logDailyActive(source = "app_start")
+            }
+            
+            Logger.d(PureApplicationRuntimeConfig.TAG, " Firebase Analytics initialized (enabled=$enabled)")
+        } catch (e: Exception) {
+            android.util.Log.e(PureApplicationRuntimeConfig.TAG, "Failed to init Analytics", e)
+        }
+    }
+    
+    // [后台内存优化] 响应系统内存警告
+    //
+    // 关键取舍：UI_HIDDEN 只代表「用户切到桌面/多任务」，不是内存吃紧。此处不再清理任何缓存
+    // ——后台预算收敛由 backgroundImageTrimListener 统一负责。否则用户切回前台时，封面要重新
+    // 磁盘解码、代表色要重新聚类、请求要重新握手，正好和底栏切页动画抢主线程。
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (com.android.purebilibili.feature.message.notification.isLightweightServiceProcess(this)) return
+        if (StartupRecovery.isRecoveryMode) return
+        // Android 14 起，前后台生命周期仍会主动回收，系统回调可补充清理。
+        val plan = PureApplicationRuntimeConfig.resolveBackgroundMemoryTrimPlan(level)
+        if (level == ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN ||
+            plan.clearImageMemoryCache ||
+            plan.releaseDerivedCaches
+        ) {
+            releaseTransitionVisualCaches()
+        }
+        if (plan.clearImageMemoryCache) releaseBackgroundPageImages()
+        if (plan.imageCacheTrimLevel != null) {
+            _imageLoader?.memoryCache?.apply {
+                if (plan.clearImageMemoryCache) clear() else trimToSize(size / 2)
+            }
+            com.android.purebilibili.core.plugin.feed.PublicContentImageLoader.trimMemory(
+                clear = plan.clearImageMemoryCache,
+            )
+            if (plan.clearImageMemoryCache) {
+                Logger.d(PureApplicationRuntimeConfig.TAG, "🚨 trim(level=$level), released image memory cache")
+            } else {
+                Logger.d(PureApplicationRuntimeConfig.TAG, " Low memory trim(level=$level), trimmed image memory cache")
+            }
+        }
+        if (plan.notifyPlayerHeavyOptimization) {
+            com.android.purebilibili.feature.video.player.MiniPlayerManager
+                .getInstanceOrNull()
+                ?.onMemoryPressureTrim(
+                    level = level,
+                    requestIdlePlaybackRelease = plan.requestIdlePlaybackRelease
+                )
+        }
+
+        // 联动清理全局静态与单例缓存，降低后台 PSS。仅在系统真的判定本进程已进入后台候选区
+        // （BACKGROUND / MODERATE / COMPLETE）或前台临界（RUNNING_CRITICAL）时执行。
+        // 壁纸调色板与封面代表色表体积可忽略，重建代价却是「解码 + Palette 聚类」，故不清理。
+        if (plan.releaseDerivedCaches) {
+            if (BackgroundManager.isInBackground) {
+                com.android.purebilibili.feature.video.danmaku.DanmakuSessionFactory.trimCachesForBackground()
+            }
+            releaseRebuildableMemoryCaches()
+        }
+
+        // 释放 OkHttp 空闲连接与 socket 缓冲；没有活跃的后台音频播放时才做。
+        // 清空连接池会让回前台的所有请求重新走 DNS/TCP/TLS，因此只跟随真实后台压力。
+        if (plan.releaseIdleNetworkConnections) {
+            val miniPlayer = com.android.purebilibili.feature.video.player.MiniPlayerManager.getInstanceOrNull()
+            val isAudioPlaying = miniPlayer?.let { it.isActive && it.player?.isPlaying == true } ?: false
+            if (!isAudioPlaying) {
+                NetworkModule.evictIdleConnections()
+            }
+        }
+    }
+    
+    private fun releaseRebuildableMemoryCaches() {
+        com.android.purebilibili.data.repository.DanmakuContentRepository.clearCache()
+        // 颜色表容量已从 128 扩到 512（见 VideoCardCoverColorStore.MAX_CACHE_SIZE），此处的
+        // trimToSize(64) 语义随之从"砍到 128 的一半"变成"砍到 512 的 1/8"：
+        // 同样的调用在没有改一行回收代码的情况下变得更激进、更安全。
+        // 注意 LruCache.trimToSize 只即时淘汰到 64 条，容量上限仍然是 512，之后随使用自然回涨。
+        // 这是刻意的预期行为：回前台时缓存能重新长回来，命中率不会被后台一次清理永久拖低；
+        // 不要为了"清干净"把它改成 clear()/evictAll()，那会让每张封面都重走解码 + Palette 聚类。
+        com.android.purebilibili.feature.home.components.cards.VideoCardCoverColorStore
+            .trimToSize(BACKGROUND_COVER_COLOR_CACHE_MAX_ENTRIES)
+        com.android.purebilibili.core.cache.PlayUrlCache.clear()
+        com.android.purebilibili.data.repository.VideoRepository.clearVideoDetailCaches()
+        com.android.purebilibili.data.repository.VideoRepository.clearSubtitleCueCache()
+        com.android.purebilibili.data.repository.VideoCatalogRepository.clearRelatedVideosCache()
+        com.android.purebilibili.data.repository.VideoCatalogRepository.clearCreatorCardStatsCache()
+        com.android.purebilibili.feature.message.MessageUserInfoLoader.clear()
+        com.android.purebilibili.feature.video.danmaku.clearDanmakuBlockRuleMatcherCache()
+        com.android.purebilibili.feature.video.viewmodel.sharedVideoCommentCache.clear()
+        com.android.purebilibili.feature.video.ui.components.clearReplyPreviewCache()
+        com.android.purebilibili.feature.dynamic.components.DynamicEmoteCatalog.clear()
+        com.android.purebilibili.core.plugin.js.ExternalMediaLaunchStore.trimToSize(4)
+    }
+
+    override fun onLowMemory() {
+        super.onLowMemory()
+        if (com.android.purebilibili.feature.message.notification.isLightweightServiceProcess(this)) return
+        if (StartupRecovery.isRecoveryMode) return
+        val plan = PureApplicationRuntimeConfig.resolveBackgroundMemoryTrimPlan(
+            ComponentCallbacks2.TRIM_MEMORY_COMPLETE
+        )
+        releaseTransitionVisualCaches()
+        releaseBackgroundPageImages()
+        _imageLoader?.memoryCache?.clear()
+        com.android.purebilibili.core.plugin.feed.PublicContentImageLoader.clearMemoryCache()
+        com.android.purebilibili.feature.video.danmaku.DanmakuSessionFactory.trimCachesForBackground()
+        releaseRebuildableMemoryCaches()
+        if (plan.notifyPlayerHeavyOptimization) {
+            com.android.purebilibili.feature.video.player.MiniPlayerManager
+                .getInstanceOrNull()
+                ?.onMemoryPressureTrim(
+                    level = ComponentCallbacks2.TRIM_MEMORY_COMPLETE,
+                    requestIdlePlaybackRelease = plan.requestIdlePlaybackRelease
+                )
+        }
+        NetworkModule.evictIdleConnections()
+        Logger.d(PureApplicationRuntimeConfig.TAG, "🚨 onLowMemory, cleared all caches")
+    }
+
+    private fun createNotificationChannel() {
+        // 仅在 Android 8.0 (API 26) 及以上需要通知渠道
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            resolveAppNotificationChannels().forEach { spec ->
+                val channel = NotificationChannel(spec.id, spec.name, spec.importance).apply {
+                    description = spec.description
+                    setShowBadge(spec.showBadge)
+                    if (spec.silent) {
+                        setSound(null, null)
+                    }
+                }
+                notificationManager.createNotificationChannel(channel)
+            }
+        }
+    }
+    
+    /**
+     *  应用主题偏好 - 在 Splash Screen 显示前调用
+     * 
+     * 这解决了：用户在应用内强制深色模式，但系统是浅色时，启动屏仍然是白色的问题。
+     * 通过 AppCompatDelegate.setDefaultNightMode() 强制系统使用正确的深色/浅色模式。
+     */
+    private fun applyThemePreference() {
+        // 同步读取保存的主题设置（必须同步，因为 Splash Screen 马上就会显示）
+        val prefs = getSharedPreferences("theme_cache", Context.MODE_PRIVATE)
+        val themeModeValue = prefs.getInt("theme_mode", 0)  // 0 = FOLLOW_SYSTEM
+        val appLanguage = SettingsManager.getAppLanguageSync(this)
+        val themeMode = resolveThemeModePreference(themeModeValue)
+        
+        val schedule = SettingsManager.getCachedDarkThemeSchedule(this)
+        val localTime = java.util.Calendar.getInstance()
+        val minuteOfDay = localTime.get(java.util.Calendar.HOUR_OF_DAY) * 60 + localTime.get(java.util.Calendar.MINUTE)
+        val nightMode = if (schedule.enabled) {
+            if (com.android.purebilibili.feature.settings.isScheduledDarkTheme(schedule, minuteOfDay)) {
+                androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES
+            } else androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO
+        } else when (themeMode) {
+            AppThemeMode.FOLLOW_SYSTEM -> androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+            AppThemeMode.LIGHT -> androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO
+            AppThemeMode.DARK -> androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES
+        }
+        
+        applyAppLanguage(appLanguage)
+        androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(nightMode)
+        Logger.d(
+            PureApplicationRuntimeConfig.TAG,
+            " Applied launch preferences: themeMode=$themeModeValue -> resolvedMode=$themeMode, nightMode=$nightMode, appLanguage=${appLanguage.name}"
+        )
+    }
+    
+    /**
+     *  同步应用图标状态
+     * 
+     * 在 Application.onCreate 时调用，确保启动器图标与用户偏好一致。
+     * 
+     * 修复：重装后检测 icon 偏好与 Manifest 默认状态冲突，自动重置为默认图标。
+     */
+    private fun syncAppIconState() {
+        // [Optim] Use IO dispatcher to prevent ANR during startup (PackageManager is heavy)
+        AppScope.ioScope.launch {
+            try {
+                val pm = packageManager
+                val packageName = this@PureApplication.packageName
+                // 读取用户保存的图标偏好
+                val currentIcon = normalizeAppIconKey(
+                    SettingsManager.getAppIcon(this@PureApplication).first()
+                )
+                val appearance = SettingsManager.getAppIconAppearance(this@PureApplication).first()
+                val splashIconVisible = SettingsManager.isSplashIconAnimationEnabledSync(this@PureApplication)
+                val cacheSynced = this@PureApplication
+                    .getSharedPreferences("app_icon_cache", Context.MODE_PRIVATE)
+                    .edit()
+                    .putString("current_icon", currentIcon)
+                    .putInt("appearance", appearance.storedValue)
+                    .commit()
+                Logger.d(PureApplicationRuntimeConfig.TAG, " Synced app icon cache from DataStore: $currentIcon (success=$cacheSynced)")
+
+                val targetAlias = resolveAppIconLauncherAlias(
+                    packageName = packageName,
+                    rawKey = currentIcon,
+                    splashIconVisible = splashIconVisible,
+                    appearance = appearance,
+                    themeIconIndex = com.android.purebilibili.core.store.getBiliPaiThemeIconIndexSync(this@PureApplication),
+                )
+                
+                val targetAliasComponent = android.content.ComponentName(packageName, targetAlias)
+                val targetState = pm.getComponentEnabledSetting(targetAliasComponent)
+
+                // 主题色切换会选择原先禁用的色板入口，不能将其作为重装依据。
+                // 其他固定图标沿用既有重装恢复规则。
+                if (currentIcon != DEFAULT_APP_ICON_KEY && currentIcon != com.android.purebilibili.core.store.BILIPAI_THEME_ICON_KEY && targetState == android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED) {
+                    Logger.d(PureApplicationRuntimeConfig.TAG, " Detected reinstall: target icon '$currentIcon' is disabled, resetting to '$DEFAULT_APP_ICON_KEY'")
+                    
+                    SettingsManager.setAppIcon(this@PureApplication, DEFAULT_APP_ICON_KEY)
+                    
+                    com.android.purebilibili.core.store.syncAppLauncherIcon(this@PureApplication)
+                    Logger.d(PureApplicationRuntimeConfig.TAG, " Reset to default icon: $DEFAULT_APP_ICON_KEY")
+                    return@launch
+                }
+                
+                com.android.purebilibili.core.store.syncAppLauncherIcon(this@PureApplication)
+
+                Logger.d(PureApplicationRuntimeConfig.TAG, " Synced app icon state: $currentIcon")
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (e: Exception) {
+                android.util.Log.e(PureApplicationRuntimeConfig.TAG, "Failed to sync app icon state", e)
+            }
+        }
+    }
+
+    private fun refreshActiveLauncherAliasForNightMode() {
+        AppScope.ioScope.launch {
+            val appearance = SettingsManager.getAppIconAppearanceSync(this@PureApplication)
+            if (appearance != AppIconAppearance.FOLLOW_SYSTEM) return@launch
+            val currentIcon = SettingsManager.getAppIconSync(this@PureApplication)
+            if (!supportsAppIconAppearance(currentIcon)) return@launch
+            val splashIconVisible = SettingsManager.isSplashIconAnimationEnabledSync(this@PureApplication)
+            val alias = resolveAppIconLauncherAlias(
+                packageName = packageName,
+                rawKey = currentIcon,
+                splashIconVisible = splashIconVisible,
+                appearance = appearance
+            )
+            val component = ComponentName(packageName, alias)
+            val pm = packageManager
+            var aliasDisabled = false
+            try {
+                if (
+                    pm.getComponentEnabledSetting(component) ==
+                    android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+                ) {
+                    Logger.w(
+                        PureApplicationRuntimeConfig.TAG,
+                        "Launcher icon refresh skipped because alias is disabled: $alias"
+                    )
+                    return@launch
+                }
+                pm.setComponentEnabledSetting(
+                    component,
+                    android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                    android.content.pm.PackageManager.DONT_KILL_APP
+                )
+                aliasDisabled = true
+                delay(100)
+            } catch (throwable: Exception) {
+                Logger.e(
+                    PureApplicationRuntimeConfig.TAG,
+                    "Failed to invalidate launcher icon after night mode change",
+                    throwable
+                )
+            } finally {
+                if (aliasDisabled) {
+                    runCatching {
+                        pm.setComponentEnabledSetting(
+                            component,
+                            android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                            android.content.pm.PackageManager.DONT_KILL_APP
+                        )
+                    }.onSuccess {
+                        Logger.d(
+                            PureApplicationRuntimeConfig.TAG,
+                            "Launcher icon refreshed after night mode change: $alias"
+                        )
+                    }.onFailure { throwable ->
+                        Logger.e(
+                            PureApplicationRuntimeConfig.TAG,
+                            "Failed to restore launcher icon alias after night mode change",
+                            throwable
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
