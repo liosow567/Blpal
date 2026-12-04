@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BiliPai · 更新与下载</title>
+<style>
+  :root { color-scheme: light dark; --card:#ffffff14; --line:#88888833; --accent:#fb7299; --text:inherit; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; line-height:1.7; padding:24px 16px; max-width:820px; margin:0 auto; color:var(--text); }
+  h1 { font-size:26px; margin:0 0 4px; }
+  h1 small { font-size:14px; opacity:.6; font-weight:400; }
+  .badge { display:inline-block; background:var(--accent); color:#fff; padding:2px 10px; border-radius:20px; font-size:12px; margin-left:8px; vertical-align:middle; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:20px; margin:18px 0; }
+  .btn { display:inline-block; background:var(--accent); color:#fff; text-decoration:none; padding:11px 22px; border-radius:12px; font-weight:600; margin:6px 8px 6px 0; }
+  .btn.secondary { background:transparent; border:1px solid var(--line); color:var(--text); }
+  a { color:var(--accent); }
+  code { background:var(--card); padding:2px 6px; border-radius:6px; font-size:13px; }
+  ul { padding-left:20px; }
+  .muted { opacity:.65; font-size:14px; }
+  .ver { font-size:20px; font-weight:700; }
+</style>
+</head>
+<body>
+  <h1>BiliPai <span class="badge">更新与下载</span></h1>
+  <p class="muted">这是本应用的官方更新说明页。应用内「检查更新」会读取同一仓库的 Releases。</p>
+
+  <div class="card">
+    <div class="ver">当前版本 0.10.5 <span class="muted">· versionCode 619 · 稳定版</span></div>
+    <p>安卓 7.0+ / 32 位兼容，桌面双入口（BiliPai + 小游戏），针对老设备与电视大屏做了性能优化。</p>
+    <a class="btn" href="https://github.com/liosow567/Blpal/releases/latest">下载最新 APK</a>
+    <a class="btn secondary" href="https://github.com/liosow567/Blpal/releases">全部版本</a>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0;font-size:18px;">如何发布新版本（给维护者）</h2>
+    <ol>
+      <li>在仓库 <a href="https://github.com/liosow567/Blpal/releases">Releases</a> 新建一个 Release，tag 用 <code>v0.10.6</code> 这样的版本号。</li>
+      <li>把编译好的 APK 作为附件上传到该 Release。</li>
+      <li>应用内「检查更新」即可发现新版本并提示下载（需仓库为 Public）。</li>
+    </ol>
+    <p class="muted">若把仓库设为 Private，GitHub Releases API 需要鉴权，应用将无法匿名检查更新。</p>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0;font-size:18px;">启用本更新页</h2>
+    <p>仓库设为 <b>Public</b> 后，在仓库 <code>Settings → Pages → Build and deployment</code> 中，Source 选择 <code>Deploy from a branch</code>，分支选 <code>main</code>、目录选 <code>/docs-update</code>，保存后即可通过本网址访问。</p>
+  </div>
+
+  <p class="muted">本应用为开源第三方客户端，与哔哩哔哩官方无隶属关系。</p>
+</body>
+</html>
