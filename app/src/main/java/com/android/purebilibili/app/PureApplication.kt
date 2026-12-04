@@ -278,7 +278,10 @@ class PureApplication : Application(), SingletonImageLoader.Factory, ComponentCa
 
         // 在效果节点挂载前开放官方窗口背景渲染；只有显式选择窗口背景的
         // 同窗口入口参与，指定源采样和 Miuix 渐进模糊继续使用各自路径。
-        dev.chrisbanes.haze.HazeFeatureFlags.isPlatformBackdropEnabled = true
+        // 性能优化：Android 9 电视/4GB 老机首页 idle 时 draw/animation 持续超期，
+        // 关闭平台级窗口模糊可显著降低卡顿，肉眼差异很小。
+        dev.chrisbanes.haze.HazeFeatureFlags.isPlatformBackdropEnabled =
+            PureApplicationRuntimeConfig.shouldEnablePlatformBackdropBlur(this)
 
         // Compose 1.13's staggered-grid cache-window prefetch can assign an invalid lane
         // after rapid scroll-to-top and subsequent scrolling. Keep the established prefetcher
