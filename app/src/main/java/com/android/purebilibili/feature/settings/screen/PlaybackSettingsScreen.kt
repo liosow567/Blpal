@@ -1739,7 +1739,7 @@ private fun PlaybackInteractionSettingsSection(
                 icon = rememberSettingsSemanticIcon(SettingsIconRole.AUTO_PLAY_ON_OPEN),
                 title = "点击卡片直接进入视频",
                 subtitle = if (cardDirectPlayEnabled) {
-                    "开启：点击视频卡片直接一镜到底进入播放"
+                    "开启：点击视频卡片直接进入播放；配合下方「进入视频自动播放」即可点开即播"
                 } else {
                     "关闭：点击卡片先显示封面预览，需手动开始播放"
                 },
