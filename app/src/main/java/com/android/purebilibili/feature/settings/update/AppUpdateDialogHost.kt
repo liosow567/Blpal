@@ -21,6 +21,12 @@ import java.io.File
 internal const val GITHUB_RELEASE_DOWNLOAD_URL = com.android.purebilibili.core.config.AppUpdateConfig.LATEST_DOWNLOAD_URL
 internal const val GITHUB_TEST_DOWNLOAD_URL = com.android.purebilibili.core.config.AppUpdateConfig.TEST_DOWNLOAD_URL
 
+/**
+ * 中文更新与下载页（可部署到国内静态托管，方便高速下载）。
+ * 「前往发布页」优先打开它；用户尚未部署时可在 AppUpdateConfig 改回 GitHub Releases。
+ */
+internal const val UPDATE_INFO_PAGE_URL = com.android.purebilibili.core.config.AppUpdateConfig.UPDATE_INFO_PAGE_URL
+
 /** Owns update state and delegates rendering to the active theme's native dialog. */
 @Composable
 internal fun AppUpdateDialogHost(
@@ -111,7 +117,8 @@ internal fun AppUpdateDialogHost(
     val actions = AppUpdateDialogActions(
         onPrimaryAction = onPrimaryAction,
         onCancelDownload = { AppUpdateDownloadCoordinator.cancel(context) },
-        onOpenRelease = { uriHandler.openUri(GITHUB_RELEASE_DOWNLOAD_URL) },
+        // 优先打开中文更新下载页（部署到国内后即为国内地址），GitHub Releases 见 AppUpdateConfig 兜底。
+        onOpenRelease = { uriHandler.openUri(UPDATE_INFO_PAGE_URL) },
         onOpenTestRelease = { uriHandler.openUri(GITHUB_TEST_DOWNLOAD_URL) },
         onMirrorSelect = { mirrorSource = it },
         onMirrorAction = {
