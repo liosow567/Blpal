@@ -276,6 +276,9 @@ class PureApplication : Application(), SingletonImageLoader.Factory, ComponentCa
 
         ComposeUiFlags.isMediaQueryIntegrationEnabled = true
 
+        // 老设备性能策略：启动时一次性判定并缓存，供首页轮播/模糊/逐帧采样等全局读取。
+        com.android.purebilibili.core.performance.LegacyDevicePerformance.detect(this)
+
         // 在效果节点挂载前开放官方窗口背景渲染；只有显式选择窗口背景的
         // 同窗口入口参与，指定源采样和 Miuix 渐进模糊继续使用各自路径。
         // 性能优化：Android 9 电视/4GB 老机首页 idle 时 draw/animation 持续超期，
