@@ -27,8 +27,11 @@ object AppUpdateConfig {
     // 反馈 / Issue 页
     const val ISSUES_URL = REPOSITORY_URL + "/issues"
 
-    // 你的更新说明页（GitHub Pages，仓库 Public 后启用 Pages 即可访问）。
-    // 若尚未启用 Pages，界面会自动隐藏该入口。
+    // 中文更新与下载页（应用内「检查更新 → 前往发布页」会打开它）。
+    // 默认使用 GitHub Pages：仓库 Public 后在 Settings → Pages 选择 /docs-update 目录即可访问。
+    // 【部署到国内】把 docs-update/ 整个目录上传到任意国内静态托管（Gitee Pages /
+    // 腾讯云 CloudBase / 又拍云 / 七牛云等），把下面的网址替换成你拿到的国内地址，
+    // 重新编译即可。这样国内用户点开即为高速中文下载页。
     const val UPDATE_INFO_PAGE_URL = "https://liosow567.github.io/Blpal/"
 
     // 允许的下载来源域名前缀（用于镜像白名单判断）
