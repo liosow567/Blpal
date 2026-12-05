@@ -195,7 +195,8 @@ class PureApplication : Application(), SingletonImageLoader.Factory, ComponentCa
             memoryClassMb = activityManager.memoryClass,
             isLowRamDevice = activityManager.isLowRamDevice
         )
-        val diskCacheBytes = 100L * 1024 * 1024
+        // REQ-M-02 缓存配额：新设备给到需求建议的 200MB 上限；老设备维持 100MB 避免磁盘膨胀与 GC 抖动。
+        val diskCacheBytes = (if (legacyDevice) 100L else 200L) * 1024 * 1024
         // 图片使用独立调度预算；离屏预加载另行串行让位，避免大量图片同时争用带宽。
         val imageCallFactory = NetworkModule.okHttpClient.newBuilder()
             .dispatcher(
