@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BiliPai 哔哩哔哩第三方客户端 · 官方更新与下载</title>
+<meta name="description" content="BiliPai 官方更新与下载页，最新性能优化稳定版，适配老设备与电视大屏。">
+<style>
+  :root{
+    color-scheme:light dark;
+    --accent:#fb7299; --accent2:#00a1d6; --text:#1a1a1a; --muted:#6b6b6b;
+    --card:#ffffff; --cardbd:#ececec; --bg:#f6f7f9; --ok:#22a06b;
+    --shadow:0 6px 24px rgba(0,0,0,.06);
+  }
+  @media (prefers-color-scheme:dark){
+    :root{ --text:#f2f2f2; --muted:#a8a8a8; --card:#1e1f22; --cardbd:#33343a; --bg:#121316; --shadow:0 6px 24px rgba(0,0,0,.35); }
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif;
+    line-height:1.7; padding:28px 16px 60px;
+  }
+  .wrap{max-width:860px;margin:0 auto;}
+  header{text-align:center;margin-bottom:26px;}
+  .logo{
+    display:inline-flex;align-items:center;gap:10px;font-size:30px;font-weight:800;letter-spacing:.5px;
+  }
+  .logo .dot{width:14px;height:14px;border-radius:50%;background:var(--accent);display:inline-block;box-shadow:0 0 0 5px rgba(251,114,153,.16);}
+  .sub{color:var(--muted);font-size:15px;margin-top:6px;}
+  .card{background:var(--card);border:1px solid var(--cardbd);border-radius:18px;padding:24px;margin:18px 0;box-shadow:var(--shadow);}
+  .hero{background:linear-gradient(135deg,rgba(251,114,153,.12),rgba(0,161,214,.12));border-color:transparent;}
+  .ver{font-size:25px;font-weight:800;}
+  .badge{display:inline-block;background:var(--ok);color:#fff;font-size:12px;font-weight:700;padding:3px 11px;border-radius:20px;margin-left:8px;vertical-align:middle;}
+  .meta{color:var(--muted);font-size:14px;margin:8px 0 18px;}
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:8px;
+    background:var(--accent);color:#fff;text-decoration:none;font-weight:700;font-size:16px;
+    padding:13px 26px;border-radius:13px;margin:6px 10px 6px 0;border:none;cursor:pointer;
+    transition:transform .15s,box-shadow .15s;box-shadow:0 6px 16px rgba(251,114,153,.32);
+  }
+  .btn:hover{transform:translateY(-2px);box-shadow:0 10px 22px rgba(251,114,153,.42);}
+  .btn.blue{background:var(--accent2);box-shadow:0 6px 16px rgba(0,161,214,.3);}
+  .btn.ghost{background:transparent;color:var(--text);border:1px solid var(--cardbd);box-shadow:none;}
+  h2{font-size:19px;margin:0 0 14px;}
+  ul,ol{margin:8px 0;padding-left:22px;}
+  li{margin:7px 0;}
+  code{background:rgba(128,128,128,.14);padding:2px 7px;border-radius:6px;font-size:13px;}
+  .tag{display:inline-block;background:rgba(251,114,153,.14);color:var(--accent);font-size:12px;font-weight:700;padding:2px 9px;border-radius:8px;margin-right:8px;}
+  .muted{color:var(--muted);font-size:14px;}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;}
+  .feature{background:var(--card);border:1px solid var(--cardbd);border-radius:14px;padding:16px;}
+  .feature b{display:block;margin-bottom:4px;}
+  .foot{text-align:center;color:var(--muted);font-size:13px;margin-top:30px;line-height:1.9;}
+  a{color:var(--accent2);}
+  .kbd{border:1px solid var(--cardbd);border-bottom-width:2px;border-radius:6px;padding:1px 7px;font-size:13px;}
+  @media (min-width:1200px){ body{padding-left:40px;padding-right:40px;} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo"><span class="dot"></span>BiliPai</div>
+    <div class="sub">哔哩哔哩第三方客户端 · 官方更新与下载</div>
+  </header>
+
+  <section class="card hero">
+    <div class="ver">性能优化稳定版 v0.10.5 <span class="badge">推荐</span></div>
+    <div class="meta">versionCode 619 · 32 位 · 安卓 7.0 及以上 · 针对 4GB 老机型与电视大屏深度优化</div>
+    <div>
+      <!-- 同目录部署时：把 APK 放在本页面同级，点此按钮即可下载 -->
+      <a class="btn" href="BiliPai-0.10.5-性能优化版-安卓7-32位.apk" download>⬇ 下载最新版 APK</a>
+      <a class="btn blue" href="https://github.com/liosow567/Blpal/releases/latest">GitHub 备用下载</a>
+      <a class="btn ghost" href="#changelog">查看更新日志</a>
+    </div>
+    <p class="muted" style="margin:14px 0 0;">提示：安装前请在系统设置中允许「安装未知来源应用」。若从旧版升级，直接覆盖安装即可，无需卸载。</p>
+  </section>
+
+  <section class="card" id="changelog">
+    <h2>本次更新内容</h2>
+    <ul>
+      <li><span class="tag">性能</span>首页 idle 卡顿大幅优化：关闭老设备上的无限轮播、大面积模糊、底栏呼吸动画、逐帧亮度采样等持续重绘特效。</li>
+      <li><span class="tag">老设备</span>新增统一性能策略，Android 9 / 4GB 机型自动降级重效果；新设备则完整开启硬件能力。</li>
+      <li><span class="tag">设置</span>「点击卡片直接进入视频」现已可被设置搜索到；开关文案更清晰。</li>
+      <li><span class="tag">兼容</span>改进鼠标 / 触控板滚轮滑动；扩展 DPI 适配范围（85%–120%），优化高 / 低 DPI 与横屏显示。</li>
+      <li><span class="tag">桌面</span>小游戏改为独立桌面图标并采用专属图标；主应用打开默认进入 BiliPai。</li>
+      <li><span class="tag">更新</span>检查更新支持自定义中文更新页，方便部署到国内下载地址。</li>
+    </ul>
+  </section>
+
+  <section class="card">
+    <h2>老设备流畅运行小贴士</h2>
+    <div class="grid">
+      <div class="feature"><b>🎬 播放更省</b><span class="muted">在「播放设置」中适度降低默认画质、开启省流量，可显著减轻解码负担。</span></div>
+      <div class="feature"><b>🖼 关闭动态壁纸</b><span class="muted">在「外观设置 → 页面壁纸」中关闭动态壁纸与模糊，首页滚动更顺。</span></div>
+      <div class="feature"><b>✨ 精简动画</b><span class="muted">在「动画设置」中关闭一镜到底动画与卡片动效，低配机型响应更快。</span></div>
+      <div class="feature"><b>🔋 后台清理</b><span class="muted">定期清理后台，避免多个视频实例占用本就有限的内存。</span></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>安装说明</h2>
+    <ol>
+      <li>下载完成后，用文件管理器打开 APK。</li>
+      <li>系统提示时，允许「安装未知来源应用」权限。</li>
+      <li>点击安装，等待完成即可打开使用。</li>
+    </ol>
+    <p class="muted">首次打开会显示用户协议与隐私说明，请阅读后同意。本应用为开源第三方客户端，与哔哩哔哩官方无隶属关系。</p>
+  </section>
+
+  <section class="card">
+    <h2>给维护者：如何更新版本</h2>
+    <ol>
+      <li>把新编译的 APK 放到本页面同一目录，并改名为 <code>BiliPai-0.10.5-性能优化版-安卓7-32位.apk</code>（或与页面链接一致）。</li>
+      <li>修改上面「本次更新内容」里的版本号与日志。</li>
+      <li>把整个文件夹上传到任意国内静态托管（见下方），即可获得一个国内可访问的中文下载页。</li>
+      <li>应用内「检查更新」仍通过 GitHub Releases 自动比对版本；本页作为国内高速下载入口。</li>
+    </ol>
+    <p class="muted">国内静态托管推荐：Gitee Pages（免费、国内访问快）、腾讯云 CloudBase 静态托管、又拍云 / 七牛云对象存储。上传后把得到的网址填入应用内「更新信息页」即可。</p>
+  </section>
+
+  <div class="foot">
+    问题反馈 · <a href="https://github.com/liosow567/Blpal/issues">提交 Issue</a><br>
+    本页为纯静态页面，可离线打开；把 APK 放在同目录即可直接下载。
+  </div>
+</div>
+</body>
+</html>
