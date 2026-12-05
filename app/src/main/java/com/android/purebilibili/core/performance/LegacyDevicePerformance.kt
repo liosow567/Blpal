@@ -2,6 +2,7 @@ package com.android.purebilibili.core.performance
 
 import android.content.Context
 import android.os.Build
+import com.android.purebilibili.core.ui.adaptive.MotionTier
 
 /**
  * 全局「老设备 / 低性能」性能策略集中开关。
@@ -56,4 +57,8 @@ object LegacyDevicePerformance {
     /** 壁纸模糊上限（老设备强制 0）。 */
     fun clampWallpaperBlur(requestedDp: Float): Float =
         if (isLowEndDevice) 0f else requestedDp
+
+    /** REQ-X-03：老设备默认使用最低动画档（关闭转场变形/模糊），新设备保持系统判定档位。 */
+    fun clampMotionTier(tier: MotionTier): MotionTier =
+        if (isLowEndDevice) MotionTier.Reduced else tier
 }
