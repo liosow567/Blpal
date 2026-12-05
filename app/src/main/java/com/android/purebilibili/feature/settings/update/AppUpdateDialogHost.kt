@@ -36,7 +36,13 @@ internal fun AppUpdateDialogHost(
 ) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
-    val preferredAsset = remember(update.assets) { selectPreferredAppUpdateAsset(update.assets) }
+    val fullAsset = remember(update.assets) { selectPreferredAppUpdateAsset(update.assets) }
+    // BDS 差量更新：若该版本提供可校验的 .bds 补丁则优先用补丁（更省流量），失败可回退全量。
+    var usePatch by remember(update.latestVersion) { mutableStateOf(true) }
+    val patchAsset = remember(update.assets, update.buildMetadata) {
+        selectPreferredAppUpdatePatch(update.assets, update.buildMetadata)
+    }
+    val preferredAsset = if (usePatch) (patchAsset ?: fullAsset) else fullAsset
     val expectedSha256 = remember(preferredAsset, update.buildMetadata) {
         preferredAsset?.let { resolveAppUpdateExpectedSha256(it, update.buildMetadata) }
     }
@@ -85,19 +91,26 @@ internal fun AppUpdateDialogHost(
 
     val onPrimaryAction: () -> Unit = {
         if (!installIfReady()) {
-            if (preferredAsset != null) {
+            // 差量补丁失败后自动回退全量：下次点击改用完整 APK。
+            if (downloadState.status == AppUpdateDownloadStatus.FAILED && usePatch && fullAsset != null) {
+                usePatch = false
+                Toast.makeText(context, "差量更新失败，已改用完整安装包", Toast.LENGTH_SHORT).show()
+            }
+            val activeAsset = if (usePatch) (patchAsset ?: fullAsset) else fullAsset
+            if (activeAsset != null) {
+                val activeSha256 = resolveAppUpdateExpectedSha256(activeAsset, update.buildMetadata)
                 val primaryMirrorUrl = resolvePrimaryAppUpdateMirrorUrl(
                     mirrorEnabled = mirrorPreference.enabled,
                     source = mirrorSource,
                     customPrefix = mirrorPreference.customPrefix,
-                    assetUrl = preferredAsset.downloadUrl,
-                    expectedSha256 = expectedSha256,
+                    assetUrl = activeAsset.downloadUrl,
+                    expectedSha256 = activeSha256,
                 )
                 AppUpdateDownloadCoordinator.enqueue(
                     context = context,
-                    asset = preferredAsset,
+                    asset = activeAsset,
                     releaseVersion = update.latestVersion,
-                    expectedSha256 = expectedSha256,
+                    expectedSha256 = activeSha256,
                     mirrorUrl = primaryMirrorUrl,
                 )
             } else {
