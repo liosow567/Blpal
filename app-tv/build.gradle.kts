@@ -25,6 +25,8 @@ android {
         release {
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // 使用 debug 签名，确保云端编译的 release 包可直接安装
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
     packaging {
