@@ -2,7 +2,6 @@ package com.android.purebilibili.feature.settings.update.bds
 
 import java.io.File
 import java.io.FileOutputStream
-import java.io.InputStream
 import java.security.MessageDigest
 import java.util.zip.CRC32
 import java.util.zip.InflaterInputStream
@@ -10,7 +9,7 @@ import java.util.zip.InflaterInputStream
 /**
  * BDS v2 差量补丁应用器（单文件模式，只读/无加密）。
  *
- * 支持服务端用 `bds.py diff old new patch.bds -c zlib`（或 raw/lzma 之外的 zlib/none）生成的补丁。
+ * 支持服务端用 `bds.py diff old new patch.bds -c zlib`（或 raw）生成的补丁。
  * 加密补丁（cipher != 0）不在客户端支持范围——APK 本身是公开分发的，加密无实际意义，
  * 且 Android 端引入 scrypt/AEAD 会显著增加体积与兼容风险；遇到加密补丁直接拒绝并回退全量下载。
  *
@@ -70,7 +69,7 @@ object BdsPatchApplier {
             val header = ByteArray(HEADER_SIZE)
             it.readFully(header)
             validateHeaderMagicAndCrc(header)
-            val bodyStored = u32(header, 60).toLong()
+            val bodyStored = u32(header, 60)
             if (HEADER_SIZE + bodyStored + FOOTER_SIZE != len) {
                 throw BdsException("补丁尺寸不一致：期望 ${HEADER_SIZE + bodyStored + FOOTER_SIZE}，实际 $len")
             }
@@ -83,7 +82,7 @@ object BdsPatchApplier {
             return PatchInfo(
                 sourceSize = u64(header, 20),
                 targetSize = u64(header, 28),
-                recordCount = u32(header, 36),
+                recordCount = u32(header, 36).toInt(),
                 codec = header[64].toInt() and 0xFF,
                 sourceSha256 = null,
                 targetSha256 = null
@@ -115,7 +114,10 @@ object BdsPatchApplier {
         // 读取 body
         val raf = java.io.RandomAccessFile(patchFile, "r")
         val header = ByteArray(HEADER_SIZE)
-        val bodyStoredSize = u32(headerSafe(raf, header), 60)
+        raf.seek(0)
+        raf.readFully(header)
+        validateHeaderMagicAndCrc(header)
+        val bodyStoredSize = u32(header, 60)
         if (bodyStoredSize > Int.MAX_VALUE) throw BdsException("补丁 body 过大")
         val body = ByteArray(bodyStoredSize.toInt())
         raf.seek(HEADER_SIZE.toLong())
@@ -130,7 +132,7 @@ object BdsPatchApplier {
 
         // Body CRC32 + SHA-256（body 是压缩后/明文存储的内容）
         val bodyCrc = CRC32().apply { update(body, 0, body.size) }.value
-        if (bodyCrc != u32(footer, 8).toLong()) throw BdsException("Body CRC32 校验失败")
+        if (bodyCrc != u32(footer, 8)) throw BdsException("Body CRC32 校验失败")
         val bodySha = sha256Hex(body)
         val footerSha = footer.copyOfRange(24, 56).toHex()
         if (bodySha != footerSha) throw BdsException("Body SHA-256 校验失败")
@@ -180,15 +182,17 @@ object BdsPatchApplier {
                     break
                 }
                 OP_COPY_ABS -> {
-                    val offset = readVarint(instr, ip).also { ip = it.first }
-                    val length = readVarint(instr, ip).also { ip = it.first }
+                    val (offset, ip1) = readVarint(instr, ip)
+                    val (length, ip2) = readVarint(instr, ip1)
+                    ip = ip2
                     copyRange(sourceData, target, offset, length, info.sourceSize)
                     base = offset + length
                     records++
                 }
                 OP_COPY_REL -> {
-                    val delta = readZigzagVarint(instr, ip).also { ip = it.first }
-                    val length = readVarint(instr, ip).also { ip = it.first }
+                    val (delta, ip1) = readZigzagVarint(instr, ip)
+                    val (length, ip2) = readVarint(instr, ip1)
+                    ip = ip2
                     val offset = base + delta
                     if (offset < 0) throw BdsException("COPY_REL 负偏移")
                     copyRange(sourceData, target, offset, length, info.sourceSize)
@@ -196,14 +200,18 @@ object BdsPatchApplier {
                     records++
                 }
                 OP_ADD -> {
-                    val length = readVarint(instr, ip).also { ip = it.first }.toInt()
+                    val (len, nextIp) = readVarint(instr, ip)
+                    ip = nextIp
+                    val length = len.toInt()
                     if (length < 0 || literalPos + length > literal.size) throw BdsException("字面量越界")
                     target.write(literal, literalPos, length)
                     literalPos += length
                     records++
                 }
                 OP_ZERO -> {
-                    val length = readVarint(instr, ip).also { ip = it.first }.toInt()
+                    val (len, nextIp) = readVarint(instr, ip)
+                    ip = nextIp
+                    val length = len.toInt()
                     if (length < 0) throw BdsException("ZERO 长度非法")
                     repeat(length) { target.write(0) }
                     records++
@@ -234,22 +242,16 @@ object BdsPatchApplier {
 
     // ---------- 内部工具 ----------
 
-    private fun headerSafe(raf: java.io.RandomAccessFile, header: ByteArray): ByteArray {
-        raf.seek(0)
-        raf.readFully(header)
-        return header
-    }
-
     private fun validateHeaderMagicAndCrc(header: ByteArray) {
         if (!header.copyOfRange(0, 8).contentEquals(MAGIC)) throw BdsException("补丁魔数错误")
         val version = u16(header, 8)
         if (version != 2) throw BdsException("不支持的 BDS 版本：$version")
         if (u16(header, 10) != HEADER_SIZE) throw BdsException("header_size 错误")
         val crc = CRC32().apply { update(header, 0, 124) }.value
-        if (crc != u32(header, 124).toLong()) throw BdsException("Header CRC32 校验失败")
+        if (crc != u32(header, 124)) throw BdsException("Header CRC32 校验失败")
     }
 
-    /** 从解压后的 plain 中解析 metadata TLV（<HI: u16 tag + u32 len），返回 tag->hex 字符串。 */
+    /** 从解压后的 plain 中解析 metadata TLV（<u16 tag + u32 len>），返回 tag->hex 字符串。 */
     private fun parseMetaTlv(meta: ByteArray): Map<Int, String> {
         val out = mutableMapOf<Int, String>()
         var p = 0
@@ -282,6 +284,7 @@ object BdsPatchApplier {
         target.write(source, offset.toInt(), length.toInt())
     }
 
+    /** 返回 (value, 新的游标位置)。 */
     private fun readVarint(bytes: ByteArray, start: Int): Pair<Long, Int> {
         var p = start
         var result = 0L
@@ -296,6 +299,7 @@ object BdsPatchApplier {
         throw BdsException("varint 解析失败")
     }
 
+    /** 返回 (zigzag 解码后的值, 新的游标位置)。 */
     private fun readZigzagVarint(bytes: ByteArray, start: Int): Pair<Long, Int> {
         val (n, p) = readVarint(bytes, start)
         return ((n ushr 1) xor -(n and 1)) to p
@@ -341,7 +345,7 @@ object BdsPatchApplier {
 
     private fun ByteArray.toHex(): String {
         val sb = StringBuilder(size * 2)
-        for (b in this) sb.append(String.format("%02x", b and 0xFF))
+        for (b in this) sb.append(String.format("%02x", b.toInt() and 0xFF))
         return sb.toString()
     }
 
