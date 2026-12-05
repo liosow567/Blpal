@@ -59,7 +59,7 @@ jobs:
       - name: Locate APK
         id: apk
         run: |
-          APK=$(find src/app-tv/build/outputs -name '*.apk' | head -1)
+          APK=$(find src/app-tv/build/outputs -name '*.apk' ! -name '*unsigned*' | head -1)
           echo "path=$APK" >> $GITHUB_OUTPUT
           ls -lh "$APK"
 
