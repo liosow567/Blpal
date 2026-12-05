@@ -378,7 +378,7 @@
     <string name="animation_section_maid">蓝雪女仆</string>
     <string name="animation_maid_summary">关闭后隐藏女仆动画和静态图</string>
     <string name="animation_card_entrance_summary">打开首页时卡片依次淡入</string>
-    <string name="animation_card_transition_summary">从来源卡片或按钮连续展开和返回</string>
+    <string name="animation_card_transition_summary">仅改变点击卡片时的展开动画样式，不影响是否全屏。若要点开即全屏，请在「播放设置 → 自动进入全屏」中开启</string>
     <string name="animation_card_removal_dissolve_title">卡片移除粒子消散</string>
     <string name="animation_card_removal_dissolve_summary">适用于首页不感兴趣和稍后再看单条移除。快速档的粒子消散约 0.7 秒，关闭后直接更新列表。</string>
     <string name="animation_card_removal_dissolve_off">关闭</string>
