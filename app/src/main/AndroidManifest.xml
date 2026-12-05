@@ -145,7 +145,8 @@
             android:name=".GameCenterActivity"
             android:exported="true"
             android:label="BiliPai 小游戏"
-            android:icon="@mipmap/ic_launcher">
+            android:icon="@drawable/ic_launcher_game"
+            android:roundIcon="@drawable/ic_launcher_game">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -161,7 +162,9 @@
             android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden|mnc|colorMode|density|smallestScreenSize|uiMode"
             android:windowSoftInputMode="adjustResize"
             android:supportsPictureInPicture="true"
-            android:label="@string/app_name">
+            android:label="@string/app_name"
+            android:icon="@mipmap/ic_launcher_blue_snow_maid"
+            android:roundIcon="@mipmap/ic_launcher_blue_snow_maid_round">
             <!-- 桌面主入口：明确指向主应用本身，避免被小游戏 LAUNCHER 抢占 -->
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -508,7 +511,7 @@
         <!-- 蓝雪女仆 Launcher（默认图标入口） -->
         <activity-alias
             android:name=".MainActivityAliasBlueSnowMaid"
-            android:enabled="true"
+            android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_blue_snow_maid"
             android:roundIcon="@mipmap/ic_launcher_blue_snow_maid_round"
