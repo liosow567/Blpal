@@ -4,7 +4,7 @@
     <string name="video_link_part_unavailable">Couldn’t open the video part specified in the link</string>
     <string name="external_link_unavailable">Couldn’t open this link</string>
     <string name="history_activity_stats">Reading and Viewing Stats</string>
-    <string name="app_name">BiliPai</string>
+    <string name="app_name">blpal</string>
 
     <string name="common_back">Back</string>
     <string name="keyboard_shortcut_group_app">App shortcuts</string>
@@ -174,7 +174,7 @@
     <string name="onboarding_acknowledge">I Understand</string>
     <string name="onboarding_notice_title">Usage Notice</string>
     <string name="onboarding_notice_intro">Please read and check each item below before entering the app.</string>
-    <string name="onboarding_notice_review_intro">Review BiliPai\'s open-source usage guidelines and official channels anytime.</string>
+    <string name="onboarding_notice_review_intro">Review blpal\'s open-source usage guidelines and official channels anytime.</string>
     <string name="onboarding_section_guidelines">Usage Guidelines</string>
     <string name="onboarding_section_agreement">Agreement &amp; Privacy</string>
     <string name="onboarding_view_user_agreement">User Agreement &amp; Privacy Policy</string>
@@ -192,8 +192,8 @@
     <string name="onboarding_clause_feedback_body">Please include logs and relevant screenshots when reporting an issue. Without them, maintainers may be unable to reproduce or investigate it.</string>
     <string name="onboarding_skip">Skip</string>
     <string name="onboarding_next">Next</string>
-    <string name="onboarding_start_exploring">Explore BiliPai</string>
-    <string name="onboarding_welcome_title">Welcome to BiliPai</string>
+    <string name="onboarding_start_exploring">Explore blpal</string>
+    <string name="onboarding_welcome_title">Welcome to blpal</string>
     <string name="onboarding_welcome_subtitle">Simple · Smooth · Open Source</string>
     <string name="onboarding_feature_appearance">Personalized Look</string>
     <string name="onboarding_feature_fast_playback">Fast Playback</string>
@@ -220,13 +220,13 @@
     <string name="onboarding_double_tap_like_title">Double-Tap to Like</string>
     <string name="onboarding_double_tap_like_description">Double-tap the video to like it. You can turn this off in Settings.</string>
     <string name="common_close">Close</string>
-    <string name="user_agreement_title">BiliPai User Agreement and Privacy Policy</string>
+    <string name="user_agreement_title">blpal User Agreement and Privacy Policy</string>
     <string name="user_agreement_read_to_end">— You have reached the end of the agreement —</string>
     <string name="user_agreement_read_to_end_action">Read to the end of the agreement</string>
     <string name="user_agreement_agree_continue">Agree and Continue</string>
     <string name="user_agreement_decline_exit">Disagree and Exit</string>
     <string name="user_agreement_section_open_source">1. About the App and Its Open-Source License</string>
-    <string name="user_agreement_open_source_1">BiliPai is an open-source third-party client for Bilibili, released under the GNU GPL v3. Its source code is publicly available in the project repository at https://github.com/liosow567/Blpal. This app is not affiliated with, partnered with, or authorized by Shanghai Hode Information Technology Co., Ltd. (Bilibili). Bilibili and related names and marks remain the property of their respective owners. This app is provided “as is” under the terms of GPL v3. Subject to GPL v3, you may use, modify, and redistribute it. Except as expressly stated in GPL v3, this app comes with no express or implied warranties. By continuing to use the app, you accept both this agreement and the GPL v3 license.</string>
+    <string name="user_agreement_open_source_1">blpal is an open-source third-party client for Bilibili, released under the GNU GPL v3. Its source code is publicly available in the project repository at https://github.com/liosow567/Blpal. This app is not affiliated with, partnered with, or authorized by Shanghai Hode Information Technology Co., Ltd. (Bilibili). Bilibili and related names and marks remain the property of their respective owners. This app is provided “as is” under the terms of GPL v3. Subject to GPL v3, you may use, modify, and redistribute it. Except as expressly stated in GPL v3, this app comes with no express or implied warranties. By continuing to use the app, you accept both this agreement and the GPL v3 license.</string>
     <string name="user_agreement_open_source_2">This app is completely free. It must not be sold, offered as a paid download, bundled for a fee, or distributed for profit through any channel. Anyone may obtain the complete source code from the project repository at no charge under GPL v3. If you paid to obtain this app, you may have been resold it improperly. Do not trust such commercial claims; you can report the seller through the project repository.</string>
     <string name="user_agreement_section_privacy">2. Privacy and Data Handling</string>
     <string name="user_agreement_privacy_1">1. The app does not operate developer-owned servers and does not collect or upload your identity information, browsing history, or login credentials.</string>
@@ -287,7 +287,7 @@
     <string name="tips_06_title">6. Let the screen rotate for you</string>
     <string name="tips_06_content">Enable “Auto-Rotate” to enter and exit full screen with your phone’s orientation.</string>
     <string name="tips_07_title">7. Keep watching after leaving the video page</string>
-    <string name="tips_07_content">First enable background playback, then choose how playback should continue. The in-app mini player stays inside BiliPai; Picture-in-Picture floats over your desktop and requires system permission.</string>
+    <string name="tips_07_content">First enable background playback, then choose how playback should continue. The in-app mini player stays inside blpal; Picture-in-Picture floats over your desktop and requires system permission.</string>
     <string name="tips_08_title">8. Choose whether to like with a double-tap</string>
     <string name="tips_08_content">If you often tap by accident, turn off “Double-Tap to Like” in Playback settings. Leave it on for quicker likes.</string>
     <string name="tips_09_title">9. Skip sponsored segments and intros</string>
@@ -297,7 +297,7 @@
     <string name="tips_11_title">11. Turn off playful easter eggs anytime</string>
     <string name="tips_11_content">Turn off “Playful Easter Eggs” to hide playful messages shown after actions such as refreshing or liking.</string>
     <string name="tips_12_title">12. Open Bilibili links directly in the app</string>
-    <string name="tips_12_content">Set “Open Links by Default” in Settings to open Bilibili links in the matching page in BiliPai.</string>
+    <string name="tips_12_content">Set “Open Links by Default” in Settings to open Bilibili links in the matching page in blpal.</string>
     <string name="tips_13_title">13. Swipe up in landscape for More &amp; Queue</string>
     <string name="tips_13_content">During landscape fullscreen playback, swipe up from the bottom edge (or tap the bottom hint) to open More Recommendations and the Up Next queue; swipe down to dismiss.</string>
     <string name="tips_14_title">14. Swipe up while scrubbing for precision timeline</string>
@@ -321,7 +321,7 @@
     <string name="permission_settings_intro">Here are the permissions the app uses and why. Normal permissions are granted automatically during installation.</string>
     <string name="permission_settings_required_section">Permissions requiring access</string>
     <string name="permission_settings_auto_granted_section">Automatically granted permissions</string>
-    <string name="permission_settings_footer">BiliPai requests sensitive permissions only when needed for specific features.</string>
+    <string name="permission_settings_footer">blpal requests sensitive permissions only when needed for specific features.</string>
     <string name="permission_status_granted">Granted</string>
     <string name="permission_status_not_granted">Not granted</string>
     <string name="icon_group_featured">Featured</string>
@@ -333,13 +333,13 @@
     <string name="icon_blue_snow_maid_front_description">Front-facing smile theme</string>
     <string name="icon_3d">Play window</string>
     <string name="icon_3d_description">A warm white and charcoal play window that adapts to launcher shapes and theme colors</string>
-    <string name="icon_bilipai">BiliPai</string>
+    <string name="icon_bilipai">blpal</string>
     <string name="icon_bilipai_description">New brand icon</string>
-    <string name="icon_bilipai_pink">BiliPai Pink</string>
+    <string name="icon_bilipai_pink">blpal Pink</string>
     <string name="icon_bilipai_pink_description">The same design in pink</string>
-    <string name="icon_bilipai_white">BiliPai White</string>
+    <string name="icon_bilipai_white">blpal White</string>
     <string name="icon_bilipai_white_description">Frost white colorway</string>
-    <string name="icon_bilipai_monet">BiliPai Monet</string>
+    <string name="icon_bilipai_monet">blpal Monet</string>
     <string name="icon_bilipai_monet_description">Follows system colors on Android 12 and later; blue on older versions</string>
     <string name="icon_settings_apply_notice">Changing the icon may take a few seconds. The system may briefly become unresponsive.</string>
     <string name="icon_appearance_title">Maid icon appearance</string>
@@ -423,7 +423,7 @@
     <string name="animation_glass_section_title">Liquid Glass and blur</string>
     <string name="animation_glass_unavailable">Glass effects are not supported on this device, so these settings have no effect</string>
     <string name="animation_glass_disabled">Enable Liquid Glass in Appearance settings to use these options</string>
-    <string name="animation_glass_share_text">BiliPai Liquid Glass settings. Import them from %1$s &gt; %2$s.</string>
+    <string name="animation_glass_share_text">blpal Liquid Glass settings. Import them from %1$s &gt; %2$s.</string>
     <string name="animation_glass_share_title">Share Liquid Glass settings</string>
     <string name="animation_glass_share_failed">Could not open the system share sheet</string>
     <string name="animation_glass_export_failed">Could not export Liquid Glass settings</string>
@@ -539,13 +539,13 @@
     <string name="settings_download_location_choose_export">Choose export folder</string>
     <string name="settings_download_location_reset_toast">Restored the default download location</string>
     <string name="settings_image_location_title">Image save location</string>
-    <string name="settings_image_location_default">Images are saved to the BiliPai folder in your system gallery by default.</string>
+    <string name="settings_image_location_default">Images are saved to the blpal folder in your system gallery by default.</string>
     <string name="settings_image_location_help">Use the system folder picker to choose where dynamic images, avatars, and comment images are saved.</string>
     <string name="settings_image_location_custom_set">Image folder: Selected</string>
     <string name="settings_image_location_choose">Choose image folder</string>
     <string name="settings_image_location_reset_toast">Restored the default image save location</string>
     <string name="settings_easter_egg_title">You found an easter egg!</string>
-    <string name="settings_easter_egg_message">Thanks for using BiliPai! This open-source project is made with love.</string>
+    <string name="settings_easter_egg_message">Thanks for using blpal! This open-source project is made with love.</string>
     <string name="settings_open_system_settings_failed">Could not open Settings</string>
     <string name="settings_feed_api_web">Web</string>
     <string name="settings_feed_api_mobile">Mobile</string>
@@ -766,7 +766,7 @@
     <string name="appearance_display_scale_title">Fine-tune display size</string>
     <string name="appearance_display_scale_current">Current: %1$d%%</string>
     <string name="appearance_display_scale_follow_system">Following system settings</string>
-    <string name="appearance_display_scale_summary">Affects BiliPai only; system display settings are unchanged.</string>
+    <string name="appearance_display_scale_summary">Affects blpal only; system display settings are unchanged.</string>
     <string name="appearance_display_metrics_system">System: %1$d dpi / smallest width %2$d dp, %3$s</string>
     <string name="appearance_display_metrics_applied">After applying: about %1$d dpi / %2$d dp%3$s%4$s</string>
     <string name="appearance_display_metrics_override">, override %1$d%%</string>
@@ -797,8 +797,8 @@
     <string name="appearance_app_icon_title">App icon</string>
     <string name="appearance_icon_blue_snow_maid">Blue Snow Maid</string>
     <string name="appearance_icon_blue_snow_maid_front">Blue Snow Maid (front view)</string>
-    <string name="appearance_icon_bilipai_pink">BiliPai Pink</string>
-    <string name="appearance_icon_bilipai_white">BiliPai White</string>
+    <string name="appearance_icon_bilipai_pink">blpal Pink</string>
+    <string name="appearance_icon_bilipai_white">blpal White</string>
     <string name="appearance_icon_yuki">Heart pose</string>
     <string name="appearance_icon_anime">Blue-haired TV</string>
     <string name="appearance_icon_headphone">Headphone girl</string>
@@ -1006,8 +1006,8 @@
     <string name="animation_page_zoom">Zoom with fade</string>
     <string name="animation_page_circular_reveal">Circular reveal (from center)</string>
     <string name="animation_page_ios">iOS style (slide and parallax)</string>
-    <string name="settings_donate_title">Help BiliPai keep getting better</string>
-    <string name="settings_donate_intro">If BiliPai makes watching videos more enjoyable, you can support its ongoing development and maintenance.</string>
+    <string name="settings_donate_title">Help blpal keep getting better</string>
+    <string name="settings_donate_intro">If blpal makes watching videos more enjoyable, you can support its ongoing development and maintenance.</string>
     <string name="settings_donate_voluntary">Support is optional. Choose any amount.</string>
     <string name="settings_donate_channel_wechat">WeChat</string>
     <string name="settings_donate_channel_alipay">Alipay</string>
@@ -1046,11 +1046,11 @@
     <string name="animation_indicator_dynamic_length_summary">Fit the selected indicator to its label; turn off to fill the slot. Applies only to liquid glass.</string>
 
 
-    <string name="icon_bilipai_theme">BiliPai Theme</string>
+    <string name="icon_bilipai_theme">blpal Theme</string>
     <string name="icon_bilipai_theme_description">Follow the app accent or choose an independent icon color. Uses the nearest preset, so slight color differences may occur.</string>
 
-    <string name="icon_live_color_title">BiliPai icon colors</string>
-    <string name="icon_live_color_summary">Preview the mark color and its home screen match. Choose mark and background colors separately, then apply the BiliPai Theme icon.</string>
+    <string name="icon_live_color_title">blpal icon colors</string>
+    <string name="icon_live_color_summary">Preview the mark color and its home screen match. Choose mark and background colors separately, then apply the blpal Theme icon.</string>
     <string name="icon_live_color_edit">Color editor and preview</string>
     <string name="icon_live_color_requested">Selected color</string>
     <string name="icon_live_color_matched">Home screen match</string>
