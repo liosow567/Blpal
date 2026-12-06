@@ -5,7 +5,7 @@
     <string name="external_link_unavailable">无法打开此链接</string>
     <string name="history_activity_stats">阅读与观看统计</string>
     <string name="mini_player_notification_channel">小窗播放</string>
-    <string name="app_name">BiliPai</string>
+    <string name="app_name">blpal</string>
 
     <string name="common_back">返回</string>
     <string name="common_more">更多</string>
@@ -177,7 +177,7 @@
     <string name="onboarding_acknowledge">我已知晓</string>
     <string name="onboarding_notice_title">使用须知</string>
     <string name="onboarding_notice_intro">进入应用前，请阅读并勾选以下使用约定。</string>
-    <string name="onboarding_notice_review_intro">以下是 BiliPai 的开源使用约定与官方渠道，方便随时查阅。</string>
+    <string name="onboarding_notice_review_intro">以下是 blpal 的开源使用约定与官方渠道，方便随时查阅。</string>
     <string name="onboarding_section_guidelines">使用约定</string>
     <string name="onboarding_section_agreement">协议与隐私</string>
     <string name="onboarding_view_user_agreement">用户协议与隐私政策</string>
@@ -195,8 +195,8 @@
     <string name="onboarding_clause_feedback_body">反馈问题请附带日志与相关截图，否则维护者可能无法复现与处理。</string>
     <string name="onboarding_skip">跳过</string>
     <string name="onboarding_next">下一步</string>
-    <string name="onboarding_start_exploring">开始探索 BiliPai</string>
-    <string name="onboarding_welcome_title">欢迎使用 BiliPai</string>
+    <string name="onboarding_start_exploring">开始探索 blpal</string>
+    <string name="onboarding_welcome_title">欢迎使用 blpal</string>
     <string name="onboarding_welcome_subtitle">简洁 · 流畅 · 开源</string>
     <string name="onboarding_feature_appearance">个性外观</string>
     <string name="onboarding_feature_fast_playback">极速播放</string>
@@ -223,13 +223,13 @@
     <string name="onboarding_double_tap_like_title">双击点赞</string>
     <string name="onboarding_double_tap_like_description">双击画面快速点赞，可在设置中关闭</string>
     <string name="common_close">关闭</string>
-    <string name="user_agreement_title">BiliPai 用户协议与隐私政策</string>
+    <string name="user_agreement_title">blpal 用户协议与隐私政策</string>
     <string name="user_agreement_read_to_end">— 已阅读至协议末尾 —</string>
     <string name="user_agreement_read_to_end_action">请阅读至协议末尾</string>
     <string name="user_agreement_agree_continue">同意并继续</string>
     <string name="user_agreement_decline_exit">不同意并退出</string>
     <string name="user_agreement_section_open_source">一、软件性质与开源协议</string>
-    <string name="user_agreement_open_source_1">BiliPai 是一款基于 GNU GPL v3 协议开源的第三方哔哩哔哩客户端，源代码可在项目仓库（https://github.com/liosow567/Blpal）公开获取。本应用与上海幻电信息科技有限公司（哔哩哔哩）无任何隶属、合作或授权关系，哔哩哔哩及相关名称、标识的权利归其各自权利人所有。本应用按“现状”提供，适用 GPL v3 的全部条款：在遵守 GPL v3 的前提下，您可自由使用、修改和再分发本应用；除 GPL v3 明文规定外，本应用不提供任何明示或默示的担保。您继续使用即表示同时接受本协议与 GPL v3 开源协议。</string>
+    <string name="user_agreement_open_source_1">blpal 是一款基于 GNU GPL v3 协议开源的第三方哔哩哔哩客户端，源代码可在项目仓库（https://github.com/liosow567/Blpal）公开获取。本应用与上海幻电信息科技有限公司（哔哩哔哩）无任何隶属、合作或授权关系，哔哩哔哩及相关名称、标识的权利归其各自权利人所有。本应用按“现状”提供，适用 GPL v3 的全部条款：在遵守 GPL v3 的前提下，您可自由使用、修改和再分发本应用；除 GPL v3 明文规定外，本应用不提供任何明示或默示的担保。您继续使用即表示同时接受本协议与 GPL v3 开源协议。</string>
     <string name="user_agreement_open_source_2">本应用是完全免费的软件：任何渠道均不得单独出售、付费下载、捆绑收费或以牟利为目的进行分发。任何个人或组织均有权依据 GPL v3 从项目仓库免费获取完整源代码；如您是通过付费途径获得本应用的，您已遭受倒卖行为，请勿相信此类商业宣传，并可向项目仓库举报相关售卖渠道。</string>
     <string name="user_agreement_section_privacy">二、隐私与数据处理</string>
     <string name="user_agreement_privacy_1">1. 本应用不设任何开发者服务器，不收集、不上传您的个人身份信息、浏览记录或登录凭据。</string>
@@ -324,7 +324,7 @@
     <string name="permission_settings_intro">以下是应用所需的权限及其用途说明。普通权限在安装时自动授予，无需手动操作。</string>
     <string name="permission_settings_required_section">需要授权的权限</string>
     <string name="permission_settings_auto_granted_section">自动授予的权限</string>
-    <string name="permission_settings_footer">BiliPai 仅在必要功能的前提下申请部分敏感权限。</string>
+    <string name="permission_settings_footer">blpal 仅在必要功能的前提下申请部分敏感权限。</string>
     <string name="permission_status_granted">已授权</string>
     <string name="permission_status_not_granted">未授权</string>
     <string name="icon_group_featured">精选</string>
@@ -336,13 +336,13 @@
     <string name="icon_blue_snow_maid_front_description">正面微笑主题</string>
     <string name="icon_3d">弹幕播放窗</string>
     <string name="icon_3d_description">暖白墨灰弹幕窗，适配桌面形状与主题配色</string>
-    <string name="icon_bilipai">BiliPai</string>
+    <string name="icon_bilipai">blpal</string>
     <string name="icon_bilipai_description">全新品牌图标</string>
-    <string name="icon_bilipai_pink">BiliPai 粉</string>
+    <string name="icon_bilipai_pink">blpal 粉</string>
     <string name="icon_bilipai_pink_description">同款粉色</string>
-    <string name="icon_bilipai_white">BiliPai 白</string>
+    <string name="icon_bilipai_white">blpal 白</string>
     <string name="icon_bilipai_white_description">霜白配色</string>
-    <string name="icon_bilipai_monet">BiliPai Monet</string>
+    <string name="icon_bilipai_monet">blpal Monet</string>
     <string name="icon_bilipai_monet_description">Android 12 及以上随系统配色，旧版本使用蓝色</string>
     <string name="icon_settings_apply_notice">图标切换可能需要几秒钟生效，系统可能会短暂卡顿。</string>
     <string name="icon_appearance_title">女仆图标外观</string>
@@ -426,7 +426,7 @@
     <string name="animation_glass_section_title">液态玻璃与磨砂</string>
     <string name="animation_glass_unavailable">当前设备不支持玻璃效果，以下参数暂不生效</string>
     <string name="animation_glass_disabled">先在外观设置中启用液态玻璃，以下参数暂不生效</string>
-    <string name="animation_glass_share_text">BiliPai 液态玻璃设置，可在“%1$s &gt; %2$s”中导入。</string>
+    <string name="animation_glass_share_text">blpal 液态玻璃设置，可在“%1$s &gt; %2$s”中导入。</string>
     <string name="animation_glass_share_title">分享液态玻璃设置</string>
     <string name="animation_glass_share_failed">无法打开系统分享</string>
     <string name="animation_glass_export_failed">液态玻璃设置导出失败</string>
@@ -542,13 +542,13 @@
     <string name="settings_download_location_choose_export">选择导出目录</string>
     <string name="settings_download_location_reset_toast">已恢复默认下载位置</string>
     <string name="settings_image_location_title">图片保存位置</string>
-    <string name="settings_image_location_default">默认保存到系统相册的 BiliPai 文件夹。</string>
+    <string name="settings_image_location_default">默认保存到系统相册的 blpal 文件夹。</string>
     <string name="settings_image_location_help">可通过系统文件夹授权选择动态图片、头像和评论图片的保存目录。</string>
     <string name="settings_image_location_custom_set">当前图片目录：已选择</string>
     <string name="settings_image_location_choose">选择图片目录</string>
     <string name="settings_image_location_reset_toast">已恢复默认图片保存位置</string>
     <string name="settings_easter_egg_title">你发现了彩蛋！</string>
-    <string name="settings_easter_egg_message">感谢你使用 BiliPai！这是一个用爱发电的开源项目。</string>
+    <string name="settings_easter_egg_message">感谢你使用 blpal！这是一个用爱发电的开源项目。</string>
     <string name="settings_open_system_settings_failed">无法打开设置</string>
     <string name="settings_feed_api_web">网页端</string>
     <string name="settings_feed_api_mobile">手机端</string>
@@ -769,7 +769,7 @@
     <string name="appearance_display_scale_title">显示大小微调</string>
     <string name="appearance_display_scale_current">当前 %1$d%%</string>
     <string name="appearance_display_scale_follow_system">当前跟随系统</string>
-    <string name="appearance_display_scale_summary">只影响 BiliPai，不改变系统显示设置</string>
+    <string name="appearance_display_scale_summary">只影响 blpal，不改变系统显示设置</string>
     <string name="appearance_display_metrics_system">系统 %1$d dpi / 最小宽度 %2$d dp，%3$s</string>
     <string name="appearance_display_metrics_applied">应用生效后约 %1$d dpi / %2$d dp%3$s%4$s</string>
     <string name="appearance_display_metrics_override">，覆盖 %1$d%%</string>
@@ -800,8 +800,8 @@
     <string name="appearance_app_icon_title">应用图标</string>
     <string name="appearance_icon_blue_snow_maid">蓝雪女仆</string>
     <string name="appearance_icon_blue_snow_maid_front">蓝雪女仆·正面</string>
-    <string name="appearance_icon_bilipai_pink">BiliPai 粉</string>
-    <string name="appearance_icon_bilipai_white">BiliPai 白</string>
+    <string name="appearance_icon_bilipai_pink">blpal 粉</string>
+    <string name="appearance_icon_bilipai_white">blpal 白</string>
     <string name="appearance_icon_yuki">比心少女</string>
     <string name="appearance_icon_anime">蓝发电视</string>
     <string name="appearance_icon_headphone">耳机少女</string>
@@ -1008,8 +1008,8 @@
     <string name="animation_page_zoom">缩放淡入</string>
     <string name="animation_page_circular_reveal">圆形揭示（中心展开）</string>
     <string name="animation_page_ios">iOS 风格（侧滑与视差）</string>
-    <string name="settings_donate_title">支持 BiliPai 继续打磨</string>
-    <string name="settings_donate_intro">如果 BiliPai 让您看视频更舒服，欢迎支持后续开发与维护。</string>
+    <string name="settings_donate_title">支持 blpal 继续打磨</string>
+    <string name="settings_donate_intro">如果 blpal 让您看视频更舒服，欢迎支持后续开发与维护。</string>
     <string name="settings_donate_voluntary">自愿赞赏，金额随心</string>
     <string name="settings_donate_channel_wechat">微信赞赏</string>
     <string name="settings_donate_channel_alipay">支付宝</string>
@@ -1048,11 +1048,11 @@
     <string name="animation_indicator_dynamic_length_summary">选中指示器随文字长度变化；关闭后覆盖完整槽位，仅作用于液态玻璃</string>
 
 
-    <string name="icon_bilipai_theme">BiliPai 主题色</string>
+    <string name="icon_bilipai_theme">blpal 主题色</string>
     <string name="icon_bilipai_theme_description">支持跟随应用主题色或独立调色。自动匹配最接近的预置配色，可能存在轻微色差。</string>
 
-    <string name="icon_live_color_title">BiliPai 图标配色</string>
-    <string name="icon_live_color_summary">实时预览标志颜色和桌面匹配效果。分别选择标志与背景，应用后使用 BiliPai 主题色图标。</string>
+    <string name="icon_live_color_title">blpal 图标配色</string>
+    <string name="icon_live_color_summary">实时预览标志颜色和桌面匹配效果。分别选择标志与背景，应用后使用 blpal 主题色图标。</string>
     <string name="icon_live_color_edit">调色与预览</string>
     <string name="icon_live_color_requested">所选颜色</string>
     <string name="icon_live_color_matched">桌面匹配</string>
