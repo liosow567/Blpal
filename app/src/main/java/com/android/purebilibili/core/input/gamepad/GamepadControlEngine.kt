@@ -29,6 +29,8 @@ private const val CURSOR_AUTO_HIDE_MS = 4_500L
 private const val HOVER_DISPATCH_INTERVAL_MS = 32L
 private const val LONG_PRESS_FULLSCREEN_MS = 520L
 private const val FULLSCREEN_STICK_SEEK_INTERVAL_MS = 320L
+/** 滚轮停止后多久结束合成拖拽并触发 fling（毫秒）。 */
+private const val MOUSE_WHEEL_SETTLE_MS = 140L
 
 data class GamepadCursorState(
     val visible: Boolean = false,
@@ -624,8 +626,25 @@ object GamepadControlEngine {
         }
     }
 
+    /**
+     * 滚轮停止后的收尾节流：滚轮是离散事件，最后一次 ACTION_SCROLL 之后需要主动结束
+     * 合成拖拽并触发 fling。节流窗口内每次滚轮事件都会重置计时器。
+     */
+    private val mouseWheelSettleRunnable = Runnable {
+        windowBridge.finishScrollDragIfActive()
+    }
+
     fun handleGenericMotionEvent(event: MotionEvent): Boolean {
         if (windowBridge.isDispatchingSynthetic) return false
+
+        // 鼠标 / 触控板滚轮全局滚动：把 ACTION_SCROLL 转成锚定在光标处的合成连续触摸拖拽。
+        // 相比 Compose Foundation 每格固定 1~2px 的默认步长，这里按 dp 给出明显步长，
+        // 首页 / 动态 / 评论 / 设置 / 网页 / 弹窗等任意可滚动容器都一致生效。
+        // 必须在手柄摇杆分支之前处理，且不受「手柄插件开关」约束——鼠标用户无需开启手柄插件。
+        if (event.action == MotionEvent.ACTION_SCROLL && handleMouseWheelScroll(event)) {
+            return true
+        }
+
         if (event.action != MotionEvent.ACTION_MOVE) return false
         val isJoystick = event.isFromSource(InputDevice.SOURCE_JOYSTICK) ||
             event.isFromSource(InputDevice.SOURCE_GAMEPAD)
@@ -676,6 +695,63 @@ object GamepadControlEngine {
         if (shouldKeepFrameLoopRunning()) {
             startFrameLoop()
         }
+        return true
+    }
+
+    /**
+     * 处理鼠标 / 触控板滚轮（ACTION_SCROLL）。
+     *
+     * 把离散的滚轮事件转成「锚定在光标所在模块」的合成连续触摸拖拽，复用与手柄右摇杆
+     * 完全相同的滚动管线。好处：
+     * - 全局生效：首页、动态、评论、设置、网页、弹窗等任意可滚动容器都一致响应；
+     * - 步长按 dp 计算且可感知，避免 Compose 默认「滚一格只走 1~2px」在电视大屏上几乎不动；
+     * - 保留原生 fling 惯性与 slop 穿越，不会误触发卡片点击。
+     *
+     * @return true 表示已消费该滚轮事件（不再交给 Compose 默认处理，避免重复滚动）。
+     */
+    private fun handleMouseWheelScroll(event: MotionEvent): Boolean {
+        if (keyCaptureCallback != null) return false
+
+        var v = event.getAxisValue(MotionEvent.AXIS_VSCROLL)
+        var h = event.getAxisValue(MotionEvent.AXIS_HSCROLL)
+        // 少数外设把滚轮增量放在 AXIS_X / AXIS_Y 上，做一次兜底读取。
+        if (abs(v) < 0.01f && abs(h) < 0.01f) {
+            v = event.getAxisValue(MotionEvent.AXIS_Y)
+            h = event.getAxisValue(MotionEvent.AXIS_X)
+        }
+        if (abs(v) < 0.01f && abs(h) < 0.01f) return false
+
+        val density = appContext?.resources?.displayMetrics?.density?.coerceAtLeast(1f) ?: 2f
+        val stepDp = if (com.android.purebilibili.core.performance.LegacyDevicePerformance.isLowEndDevice) {
+            80f
+        } else {
+            104f
+        }
+        val vertical = abs(v) >= abs(h)
+        val raw = if (vertical) v else h
+        // 触控板惯性一次可上报很大的增量，夹到 ±3 格，避免一滚到底。
+        val stepPx = raw.coerceIn(-3f, 3f) * stepDp * density
+        // AXIS_VSCROLL / AXIS_HSCROLL 正向表示向下 / 向右滚内容；合成拖拽的手指方向相反。
+        val dyPx = if (vertical) -stepPx else 0f
+        val dxPx = if (vertical) 0f else -stepPx
+        val axis = if (vertical) GamepadScrollAxis.VERTICAL else GamepadScrollAxis.HORIZONTAL
+
+        // 锚点优先取滚轮事件的屏幕坐标；部分电视盒子鼠标不上报坐标，回退到已跟踪光标。
+        val hasEventPoint = event.rawX != 0f || event.rawY != 0f
+        if (!hasEventPoint) ensureCursorBoundsInitialized()
+        val screenX = if (hasEventPoint) event.rawX else cursorX
+        val screenY = if (hasEventPoint) event.rawY else cursorY
+
+        windowBridge.injectContinuousScroll(
+            screenX = screenX,
+            screenY = screenY,
+            dxPx = dxPx,
+            dyPx = dyPx,
+            axis = axis,
+            density = density,
+        )
+        mainHandler.removeCallbacks(mouseWheelSettleRunnable)
+        mainHandler.postDelayed(mouseWheelSettleRunnable, MOUSE_WHEEL_SETTLE_MS)
         return true
     }
 
