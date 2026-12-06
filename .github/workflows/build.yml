@@ -44,6 +44,10 @@ jobs:
           # 安装缺失的 API 37
           yes | sdkmanager --licenses >/dev/null 2>&1 || true
           sdkmanager "platforms;android-37" 2>/dev/null || true
+          # JNI 数值引擎所需：CMake + NDK（放置游戏 C++ 热点模块）
+          sdkmanager "cmake;3.22.1" 2>/dev/null || true
+          sdkmanager "ndk;27.2.12479018" 2>/dev/null || true
+          echo "NDK dirs:" && ls $ANDROID_HOME/ndk 2>/dev/null || true
 
       - name: Grant gradlew execute
         run: chmod +x src/gradlew
