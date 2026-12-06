@@ -1,0 +1,83 @@
+package com.android.purebilibili.core.nativebridge
+
+/**
+ * 性能热点原生核心：把播放热路径上的逐像素运算与高频字节格式化下沉到 C++。
+ *
+ * 设计原则：所有方法均为「尝试 native，失败自动回退 Kotlin」。native 库缺失或
+ * ABI 不匹配时，调用方功能完整可用，只是性能回退。这样既守住老设备性能，又不牺牲稳定性。
+ */
+object NativeCore {
+
+    private val available: Boolean = try {
+        System.loadLibrary("blpal-native")
+        true
+    } catch (t: Throwable) {
+        false
+    }
+
+    /** native 引擎是否可用（供诊断/日志使用）。 */
+    fun isAvailable(): Boolean = available
+
+    /**
+     * 逐像素差帧，返回 [0,1] 画面变化率。失败返回 null，由调用方回退 Kotlin 实现。
+     */
+    fun frameDifference(current: IntArray, previous: IntArray): Float? {
+        if (!available || current.isEmpty() || current.size != previous.size) return null
+        return try {
+            nativeFrameDifference(current, previous)
+        } catch (t: Throwable) {
+            null
+        }
+    }
+
+    /**
+     * 可分离高斯模糊，语义与 Kotlin 侧 AmbientFrameAnalyzer.blur 完全一致。
+     * 失败返回 null，由调用方回退 Kotlin 实现。
+     */
+    fun gaussianBlur(
+        pixels: IntArray,
+        width: Int,
+        height: Int,
+        left: Int,
+        top: Int,
+        right: Int,
+        bottom: Int,
+    ): IntArray? {
+        if (!available || pixels.isEmpty() || width <= 0 || height <= 0) return null
+        return try {
+            nativeGaussianBlur(pixels, width, height, left, top, right, bottom)
+        } catch (t: Throwable) {
+            null
+        }
+    }
+
+    /** 字节数组 → 小写十六进制。失败返回 null。 */
+    fun bytesToHex(bytes: ByteArray): String? {
+        if (!available) return null
+        return try {
+            nativeBytesToHex(bytes)
+        } catch (t: Throwable) {
+            null
+        }
+    }
+
+    /**
+     * 黑边检测：返回 {left, top, right, bottom, centerAvg}。失败返回 null。
+     */
+    fun detectCrop(pixels: IntArray, width: Int, height: Int): IntArray? {
+        if (!available || pixels.isEmpty() || width <= 0 || height <= 0) return null
+        return try {
+            nativeDetectCrop(pixels, width, height)
+        } catch (t: Throwable) {
+            null
+        }
+    }
+
+    private external fun nativeFrameDifference(current: IntArray, previous: IntArray): Float
+    private external fun nativeGaussianBlur(
+        pixels: IntArray, width: Int, height: Int,
+        left: Int, top: Int, right: Int, bottom: Int,
+    ): IntArray
+    private external fun nativeBytesToHex(bytes: ByteArray): String
+    private external fun nativeDetectCrop(pixels: IntArray, width: Int, height: Int): IntArray
+}
