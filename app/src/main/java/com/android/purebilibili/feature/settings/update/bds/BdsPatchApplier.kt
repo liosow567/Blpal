@@ -1,5 +1,6 @@
 package com.android.purebilibili.feature.settings.update.bds
 
+import com.android.purebilibili.core.nativebridge.NativeCore
 import java.io.File
 import java.io.FileOutputStream
 import java.security.MessageDigest
@@ -344,6 +345,8 @@ object BdsPatchApplier {
     }
 
     private fun ByteArray.toHex(): String {
+        // String.format("%02x") 逐字节分配极慢；native 查表法快一个数量级，兜底保留原实现。
+        NativeCore.bytesToHex(this)?.let { return it }
         val sb = StringBuilder(size * 2)
         for (b in this) sb.append(String.format("%02x", b.toInt() and 0xFF))
         return sb.toString()
