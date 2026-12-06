@@ -73,6 +73,33 @@ object NativeCore {
         }
     }
 
+    /**
+     * 批量计算像素平均相对亮度（UI 渲染热路径：液态玻璃 / 壁纸可读性）。
+     * [baseArgb] 为不透明背景色，[applyBase] 为 true 时先按 source-over 合成再算亮度。
+     * 失败返回 null，由调用方回退 Kotlin 实现。
+     */
+    fun averageLuminance(pixels: IntArray, baseArgb: Int, applyBase: Boolean): Float? {
+        if (!available || pixels.isEmpty()) return null
+        return try {
+            nativeAverageLuminance(pixels, baseArgb, applyBase)
+        } catch (t: Throwable) {
+            null
+        }
+    }
+
+    /**
+     * 亮度分带统计，返回 {low(10%), mean, high(90%)}（壁纸取色热路径）。
+     * 失败返回 null，由调用方回退 Kotlin 实现。
+     */
+    fun luminanceBands(pixels: IntArray, baseArgb: Int, applyBase: Boolean): FloatArray? {
+        if (!available || pixels.isEmpty()) return null
+        return try {
+            nativeLuminanceBands(pixels, baseArgb, applyBase)
+        } catch (t: Throwable) {
+            null
+        }
+    }
+
     private external fun nativeFrameDifference(current: IntArray, previous: IntArray): Float
     private external fun nativeGaussianBlur(
         pixels: IntArray, width: Int, height: Int,
@@ -80,4 +107,6 @@ object NativeCore {
     ): IntArray
     private external fun nativeBytesToHex(bytes: ByteArray): String
     private external fun nativeDetectCrop(pixels: IntArray, width: Int, height: Int): IntArray
+    private external fun nativeAverageLuminance(pixels: IntArray, baseArgb: Int, applyBase: Boolean): Float
+    private external fun nativeLuminanceBands(pixels: IntArray, baseArgb: Int, applyBase: Boolean): FloatArray
 }
