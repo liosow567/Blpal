@@ -274,6 +274,9 @@ private suspend fun sampleWindowLuminance(
 private fun Bitmap.averageRelativeLuminance(pixels: IntArray): Float {
     getPixels(pixels, 0, width, 0, 0, width, height)
     if (pixels.isEmpty()) return 0.5f
+    // 渲染热路径优先走 C++（sRGB→线性 + BT.709 批量求和），失败回退下面的 Kotlin 实现。
+    com.android.purebilibili.core.nativebridge.NativeCore
+        .averageLuminance(pixels, 0, false)?.let { return it }
     var total = 0.0
     pixels.forEach { pixel ->
         val red = ((pixel shr 16) and 0xFF) / 255.0
