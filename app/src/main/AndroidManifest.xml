@@ -141,17 +141,12 @@
             android:exported="false"
             android:theme="@android:style/Theme.Material.Light.NoActionBar" />
 
+        <!-- 内置小游戏：仅从应用内打开，不占用桌面图标。桌面唯一入口为 MainActivity。 -->
         <activity
             android:name=".GameCenterActivity"
-            android:exported="true"
-            android:label="BiliPai 小游戏"
-            android:icon="@drawable/ic_launcher_game"
-            android:roundIcon="@drawable/ic_launcher_game">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
+            android:exported="false"
+            android:label="blpal 小游戏"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar" />
         <activity
             android:name=".MainActivity"
             android:exported="true"
