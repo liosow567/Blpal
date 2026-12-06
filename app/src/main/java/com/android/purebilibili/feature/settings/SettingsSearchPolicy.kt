@@ -226,7 +226,7 @@ private val SETTINGS_SEARCH_INDEX: List<SettingsSearchEntry> = listOf(
         title = settingsDestinationCopy(SettingsSearchTarget.ABOUT_SUPPORT).title,
         subtitle = settingsDestinationCopy(SettingsSearchTarget.ABOUT_SUPPORT).summary,
         section = "设置",
-        aliases = listOf("SHA-256", "provenance", "安装包来源验证", "版本来源", "关于与支持", "帮助与关于", "关于", "支持", "版本", "更新", "开源", "发布渠道", "小贴士", "默认打开链接", "telegram", "twitter", "捐赠", "打赏")
+        aliases = listOf("SHA-256", "provenance", "安装包来源验证", "版本来源", "关于与支持", "帮助与关于", "关于", "支持", "版本", "更新", "开源", "发布渠道", "小贴士", "默认打开链接", "telegram", "twitter")
     ),
     SettingsSearchEntry(
         settingId = "legacy.014",
@@ -626,14 +626,6 @@ private val SETTINGS_SEARCH_INDEX: List<SettingsSearchEntry> = listOf(
         subtitle = settingsDestinationCopy(SettingsSearchTarget.OPEN_LINKS).summary,
         section = "帮助与工具",
         aliases = listOf("链接", "默认打开", "deep link")
-    ),
-    SettingsSearchEntry(
-        settingId = "legacy.033",
-        target = SettingsSearchTarget.DONATE,
-        title = settingsDestinationCopy(SettingsSearchTarget.DONATE).title,
-        subtitle = settingsDestinationCopy(SettingsSearchTarget.DONATE).summary,
-        section = "官方渠道",
-        aliases = listOf("打赏", "赞助", "支持")
     ),
     SettingsSearchEntry(
         settingId = "legacy.034",
