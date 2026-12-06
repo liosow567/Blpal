@@ -71,3 +71,9 @@
     public *;
 }
 -keep class com.android.purebilibili.core.nativebridge.GameBridge { public *; }
+
+# blpal 性能热点原生引擎：external 方法名必须与 native-lib.cpp 的 Java_... 符号一致，禁止 R8 重命名。
+-keep class com.android.purebilibili.core.nativebridge.NativeCore {
+    native <methods>;
+    public *;
+}
