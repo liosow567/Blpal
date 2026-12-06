@@ -63,3 +63,11 @@
 # v0.9.x MaterialKolor 反射平台类在 AGP R8 下缺失告警，安全忽略
 -dontwarn com.materialkolor.scheme.DynamicScheme
 -dontwarn com.materialkolor.scheme.DynamicScheme$Platform
+
+# blpal 放置游戏 C++/JNI 数值引擎：external 方法名必须与 native-lib.cpp 的
+# Java_... 符号一致，禁止 R8 重命名；GameBridge 的 @JavascriptInterface 由上方规则保护。
+-keep class com.android.purebilibili.core.nativebridge.GameMath {
+    native <methods>;
+    public *;
+}
+-keep class com.android.purebilibili.core.nativebridge.GameBridge { public *; }
