@@ -1,7 +1,10 @@
 #include <jni.h>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
+#include <string>
+#include <vector>
 #include <android/log.h>
 
 #define LOG_TAG "blpal-native"
@@ -141,6 +144,183 @@ Java_com_android_purebilibili_core_nativebridge_GameMath_stressSimulate(
         acc += std::sqrt((double) i) * 1.000001;
     }
     return acc;
+}
+
+// ============================================================================
+// 性能热点原生化：以下方法复刻 Kotlin 侧语义，供热路径直接调用。
+// 每个方法在 Kotlin 侧均有 try/catch →  Kotlin 兜底，native 不可用时功能不受影响。
+// ============================================================================
+
+/**
+ * 逐像素差帧：返回 [0,1] 的画面变化率。复刻 AmbientFrameAnalyzer.analyze 的 difference。
+ */
+JNIEXPORT jfloat JNICALL
+Java_com_android_purebilibili_core_nativebridge_NativeCore_nativeFrameDifference(
+        JNIEnv *env, jclass, jintArray aArr, jintArray bArr) {
+    jsize n = env->GetArrayLength(aArr);
+    if (n <= 0 || n != env->GetArrayLength(bArr)) return 0.0f;
+    jint *a = env->GetIntArrayElements(aArr, nullptr);
+    jint *b = env->GetIntArrayElements(bArr, nullptr);
+    uint64_t diff = 0;
+    for (jsize i = 0; i < n; ++i) {
+        uint32_t pa = (uint32_t) a[i], pb = (uint32_t) b[i];
+        diff += (uint32_t) std::abs((int) ((pa >> 16) & 255) - (int) ((pb >> 16) & 255));
+        diff += (uint32_t) std::abs((int) ((pa >> 8) & 255) - (int) ((pb >> 8) & 255));
+        diff += (uint32_t) std::abs((int) (pa & 255) - (int) (pb & 255));
+    }
+    env->ReleaseIntArrayElements(aArr, a, JNI_ABORT);
+    env->ReleaseIntArrayElements(bArr, b, JNI_ABORT);
+    double denom = (double) n * 3.0 * 255.0;
+    return denom > 0 ? (jfloat) ((double) diff / denom) : 0.0f;
+}
+
+/**
+ * 可分离高斯模糊（13-tap × 3 通道 × 2 遍），复刻 AmbientFrameAnalyzer.blur。
+ * 播放中每 125ms 调用；C++ 避免 Kotlin 的 FloatArray coerceIn 与装箱开销。
+ */
+JNIEXPORT jintArray JNICALL
+Java_com_android_purebilibili_core_nativebridge_NativeCore_nativeGaussianBlur(
+        JNIEnv *env, jclass, jintArray pixelsArr,
+        jint width, jint height, jint left, jint top, jint right, jint bottom) {
+    jsize n = env->GetArrayLength(pixelsArr);
+    if (n <= 0 || width <= 0 || height <= 0) return nullptr;
+    jint *pixels = env->GetIntArrayElements(pixelsArr, nullptr);
+
+    float kernel[13];
+    float ksum = 0.0f;
+    for (int i = 0; i < 13; ++i) {
+        float d = (float) (i - 6);
+        kernel[i] = std::exp(-(d * d) / 18.0f);
+        ksum += kernel[i];
+    }
+    for (int i = 0; i < 13; ++i) kernel[i] /= ksum;
+
+    int cl = left < 0 ? 0 : left;
+    int ct = top < 0 ? 0 : top;
+    int cr = right > width ? width : right;
+    int cb = bottom > height ? height : bottom;
+    if (cr <= cl) cr = cl + 1;
+    if (cb <= ct) cb = ct + 1;
+    if (cr > width) cr = width;
+    if (cb > height) cb = height;
+
+    std::vector<float> horizontal((size_t) n * 3);
+    for (int y = 0; y < height; ++y) {
+        int sy = y < ct ? ct : (y >= cb ? cb - 1 : y);
+        for (int x = 0; x < width; ++x) {
+            size_t base = ((size_t) y * width + x) * 3;
+            for (int c = 0; c < 3; ++c) {
+                float value = 0.0f;
+                int shift = c * 8;
+                for (int k = -6; k <= 6; ++k) {
+                    int sx = x + k;
+                    if (sx < cl) sx = cl;
+                    else if (sx >= cr) sx = cr - 1;
+                    value += (float) ((((uint32_t) pixels[sy * width + sx]) >> shift) & 255) * kernel[k + 6];
+                }
+                horizontal[base + c] = value;
+            }
+        }
+    }
+    env->ReleaseIntArrayElements(pixelsArr, pixels, JNI_ABORT);
+
+    jintArray out = env->NewIntArray(n);
+    jint *o = env->GetIntArrayElements(out, nullptr);
+    for (jsize i = 0; i < n; ++i) {
+        int x = i % width, y = i / width;
+        uint32_t color = 0xFF000000u;
+        for (int c = 0; c < 3; ++c) {
+            float value = 0.0f;
+            for (int k = -6; k <= 6; ++k) {
+                int sy = y + k;
+                if (sy < ct) sy = ct;
+                else if (sy >= cb) sy = cb - 1;
+                value += horizontal[((size_t) sy * width + x) * 3 + c] * kernel[k + 6];
+            }
+            int v = (int) std::lround(value);
+            if (v < 0) v = 0;
+            else if (v > 255) v = 255;
+            color |= ((uint32_t) v) << (c * 8);
+        }
+        o[i] = (jint) color;
+    }
+    env->ReleaseIntArrayElements(out, o, 0);
+    return out;
+}
+
+/**
+ * 字节数组 → 小写十六进制字符串。复刻 ByteArray.toHex（String.format("%02x") 是热点）。
+ */
+JNIEXPORT jstring JNICALL
+Java_com_android_purebilibili_core_nativebridge_NativeCore_nativeBytesToHex(
+        JNIEnv *env, jclass, jbyteArray arr) {
+    if (arr == nullptr) return env->NewStringUTF("");
+    jsize n = env->GetArrayLength(arr);
+    jbyte *bytes = env->GetByteArrayElements(arr, nullptr);
+    static const char H[] = "0123456789abcdef";
+    std::string out;
+    out.resize((size_t) n * 2);
+    for (jsize i = 0; i < n; ++i) {
+        uint8_t v = (uint8_t) bytes[i];
+        out[(size_t) i * 2] = H[v >> 4];
+        out[(size_t) i * 2 + 1] = H[v & 15];
+    }
+    env->ReleaseByteArrayElements(arr, bytes, JNI_ABORT);
+    return env->NewStringUTF(out.c_str());
+}
+
+/**
+ * 黑边检测：返回 int[5] = {left, top, right, bottom, centerAvg}。
+ * 复刻 AmbientFrameAnalyzer.analyze 的 crop 候选检测（跨帧 agreements 状态仍留 Kotlin）。
+ */
+JNIEXPORT jintArray JNICALL
+Java_com_android_purebilibili_core_nativebridge_NativeCore_nativeDetectCrop(
+        JNIEnv *env, jclass, jintArray pixelsArr, jint width, jint height) {
+    jintArray out = env->NewIntArray(5);
+    jsize n = env->GetArrayLength(pixelsArr);
+    if (n <= 0 || width <= 0 || height <= 0) {
+        jint z[5] = {0, 0, 0, 0, 0};
+        env->SetIntArrayRegion(out, 0, 5, z);
+        return out;
+    }
+    jint *p = env->GetIntArrayElements(pixelsArr, nullptr);
+    auto luma = [&](int x, int y) -> int {
+        uint32_t c = (uint32_t) p[y * width + x];
+        return (int) ((((c >> 16) & 255) * 54 + ((c >> 8) & 255) * 183 + (c & 255) * 19) / 256);
+    };
+    long long center = 0;
+    int count = 0;
+    int cy0 = height / 4, cy1 = height * 3 / 4;
+    if (cy1 < cy0 + 1) cy1 = cy0 + 1;
+    int cx0 = width / 4, cx1 = width * 3 / 4;
+    if (cx1 < cx0 + 1) cx1 = cx0 + 1;
+    for (int y = cy0; y < cy1 && y < height; ++y)
+        for (int x = cx0; x < cx1 && x < width; ++x) {
+            center += luma(x, y);
+            count++;
+        }
+    int centerAvg = count > 0 ? (int) (center / count) : 0;
+    int left = 0, top = 0, right = width, bottom = height;
+    if (centerAvg > 24) {
+        auto darkRow = [&](int y) -> bool {
+            int dark = 0;
+            for (int x = 0; x < width; ++x) if (luma(x, y) <= 12) dark++;
+            return dark >= width * 0.95f;
+        };
+        auto darkCol = [&](int x) -> bool {
+            int dark = 0;
+            for (int y = 0; y < height; ++y) if (luma(x, y) <= 12) dark++;
+            return dark >= height * 0.95f;
+        };
+        while (top < height / 5 && darkRow(top)) top++;
+        while (height - bottom < height / 5 && darkRow(bottom - 1)) bottom--;
+        while (left < width / 5 && darkCol(left)) left++;
+        while (width - right < width / 5 && darkCol(right - 1)) right--;
+    }
+    env->ReleaseIntArrayElements(pixelsArr, p, JNI_ABORT);
+    jint r[5] = {left, top, right, bottom, centerAvg};
+    env->SetIntArrayRegion(out, 0, 5, r);
+    return out;
 }
 
 } // extern "C"
