@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>BiliPai · 下载管理中心</title>
-<meta name="description" content="BiliPai 下载管理中心：手机客户端与电视管理端 APK 下载，性能优化稳定版，适配老设备与电视大屏。">
+<title>blpal · 下载管理中心</title>
+<meta name="description" content="blpal 下载管理中心：手机客户端与电视管理端 APK 下载，性能优化稳定版，适配老设备与电视大屏。">
 <style>
   :root{
     color-scheme:light dark;
@@ -72,7 +72,7 @@
 <body>
 <div class="wrap">
   <header>
-    <div class="logo"><span class="dot"></span>BiliPai 下载管理中心</div>
+    <div class="logo"><span class="dot"></span>blpal 下载管理中心</div>
     <div class="sub">哔哩哔哩第三方客户端 · 手机客户端 / 电视管理端 · 统一分发</div>
   </header>
 
@@ -86,7 +86,7 @@
 
   <section class="card" id="download">
     <div class="ver">性能优化稳定版 v0.10.5 <span class="badge">最新</span></div>
-    <div class="meta">versionCode 619 · 32 位 · 安卓 7.0 及以上 · 针对 4GB 老机型与电视大屏深度优化</div>
+    <div class="meta">versionCode 619 · 64/32 位双架构 · 安卓 7.0 及以上 · 手机 / 平板 / 电视通吃 · C++ 数值与渲染引擎 · 内置放置游戏 · 单图标</div>
     <div class="apps">
       <!-- 手机客户端 -->
       <div class="app">
@@ -96,9 +96,11 @@
         <div class="spec">
           <b>包名</b> com.android.purebilibili.dev<br>
           <b>版本</b> 0.10.5-dev (619)<br>
-          <b>架构</b> armeabi-v7a (32位)<br>
+          <b>架构</b> arm64-v8a + armeabi-v7a<br>
           <b>系统</b> Android 7.0+<br>
-          <b>大小</b> 约 28.6 MB
+          <b>大小</b> 约 29.7 MB<br>
+          <b>引擎</b> C++/JNI 数值与渲染热点<br>
+          <b>游戏</b> 内置星海灯塔放置游戏
         </div>
         <a class="btn" href="BiliPai-0.10.5-性能优化版-安卓7-32位.apk" download>⬇ 下载客户端 APK</a>
         <a class="btn ghost" href="https://github.com/liosow567/Blpal/releases/latest">GitHub 备用下载</a>
@@ -126,12 +128,23 @@
   <section class="card" id="changelog">
     <h2>📋 本次更新内容</h2>
     <ul>
-      <li><span class="tag">性能</span>首页 idle 卡顿大幅优化：关闭老设备上的无限轮播、大面积模糊、底栏呼吸动画、逐帧亮度采样等持续重绘特效。</li>
+      <li><span class="tag">滚轮</span>全局鼠标 / 触控板滚轮滑动增强：在输入层统一接管滚轮事件，首页、动态、评论、设置、网页、弹窗等任意可滚动页面都能顺畅滚动；按设备性能自适应滚动步长，遥控手柄右摇杆滚动也走同一套管线。</li>
+      <li><span class="tag">精简</span>移除全部「打赏 / 捐赠 / 赞赏 / 支持作者」入口与弹窗：设置首页、设置搜索、更新提示卡片均已下线，界面更纯粹。</li>
+      <li><span class="tag">渲染</span>界面渲染亮度计算原生化：液态玻璃可读性采样与壁纸调色板亮度分带统计改用 C++/JNI 实现（sRGB 转线性 + BT.709 亮度 + 10%/90% 分带），native 不可用自动回退 Kotlin。</li>
+      <li><span class="tag">原生化</span>计算热点全量下沉 C++：播放中每 125ms 的差帧检测与高斯模糊、BDS 校验链与存档序列化用的十六进制编码，全部改用原生实现，逐像素/逐字节运算摆脱 Kotlin 装箱开销，性能更快更省电；native 不可用时自动回退 Kotlin，功能零损失。</li>
+      <li><span class="tag">入口</span>首页顶部新增常驻「内置小游戏」卡片，与侧边栏入口并存，一点即进放置养成与经典小游戏，遥控器方向键可聚焦。</li>
+      <li><span class="tag">新游戏</span>新增「星海灯塔」放置挂机养成：建设母星与星球、产出星能、离线成长、星系跃迁（转生），AI 生成精致 WebP 美术，支持遥控器操作。</li>
+      <li><span class="tag">性能</span>放置游戏数值引擎改用 C++/JNI 实现（离线复利结算、存档校验），带 Kotlin 安全兜底，计算更快更省电。</li>
+      <li><span class="tag">品牌</span>应用更名为 blpal，开发者署名统一为 liosow567；所有应用含小游戏收敛为单个桌面图标，打开默认进入 blpal。</li>
+      <li><span class="tag">电视</span>较新电视（10 年内旗舰）适配：鼠标可完成全部功能，遥控器方向键 / 确认 / 返回覆盖核心操作。</li>
+<li><span class="tag">性能</span>首页 idle 卡顿大幅优化：关闭老设备上的无限轮播、大面积模糊、底栏呼吸动画、逐帧亮度采样等持续重绘特效。</li>
       <li><span class="tag">老设备</span>新增统一性能策略，Android 9 / 4GB 机型自动降级重效果；新设备则完整开启硬件能力。</li>
       <li><span class="tag">设置</span>「点击卡片直接进入视频」现已可被设置搜索到；开关文案更清晰。</li>
       <li><span class="tag">兼容</span>改进鼠标 / 触控板滚轮滑动；扩展 DPI 适配范围（85%–120%），优化高 / 低 DPI 与横屏显示。</li>
-      <li><span class="tag">桌面</span>小游戏改为独立桌面图标并采用专属图标；主应用打开默认进入 BiliPai。</li>
+      <li><span class="tag">桌面</span>全局收敛为单个桌面图标，从侧边栏「内置小游戏」进入游戏中心；打开应用默认进入 blpal 首页。</li>
       <li><span class="tag">更新</span>检查更新支持自定义中文更新页，方便部署到国内下载地址。</li>
+      <li><span class="tag">增量</span>新增 BDS 差量更新：应用内优先下载 .bds 补丁（约节省 40% 流量），用已安装旧包合成新包并做五级校验；失败自动回退全量下载。</li>
+      <li><span class="tag">遥控器</span>优化遥控器/手柄按键识别，避免遥控器十字键被手柄逻辑误拦截导致焦点失效；老设备默认最低动画档减少重绘。</li>
     </ul>
   </section>
 
