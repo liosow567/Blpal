@@ -151,7 +151,6 @@ internal data class SettingsRootCategoryActions(
     val onTelegramClick: () -> Unit,
     val onTelegramGroupClick: () -> Unit = {},
     val onTwitterClick: () -> Unit,
-    val onDonateClick: () -> Unit,
     val onDisclaimerClick: () -> Unit,
     val onLicenseClick: () -> Unit,
     val onVerificationClick: () -> Unit,
@@ -230,7 +229,6 @@ internal data class SettingsRootCategoryState(
 internal fun SettingsRootCategoryListSection(
     categories: List<SettingsRootCategory>,
     onCategoryClick: (SettingsRootCategory) -> Unit,
-    onDonateClick: () -> Unit,
 ) {
     val context = LocalContext.current
     val themeConfig = com.android.purebilibili.core.ui.LocalAppThemeConfig.current
@@ -265,7 +263,6 @@ internal fun SettingsRootCategoryListSection(
         com.android.purebilibili.core.store.SettingsManager.getSettingsRecipeGuidesEnabled(context)
     }.collectAsStateWithLifecycle(initialValue = true)
     val siblingTints = rememberSettingsSiblingIconTints(categories.size + 1)
-    val donateVisual = rememberSettingsEntryVisual(SettingsSearchTarget.DONATE)
     SettingsCardGroup {
         categories.forEachIndexed { index, category ->
             val visual = rememberSettingsEntryVisual(category.searchTarget)
@@ -314,17 +311,6 @@ internal fun SettingsRootCategoryListSection(
                 )
             }
             SettingsAdaptiveDivider()
-        }
-        DonationDialogOrigin {
-            SettingsRootCategoryRow(
-                title = settingsDestinationCopy(SettingsSearchTarget.DONATE).title,
-                subtitle = settingsDestinationCopy(SettingsSearchTarget.DONATE).summary,
-                icon = donateVisual.icon,
-                iconPainter = donateVisual.iconResId?.let { painterResource(id = it) },
-                iconTint = siblingTints.last(),
-                iconSizeDp = donateVisual.iconSizeDp,
-                onClick = onDonateClick,
-            )
         }
     }
 }
