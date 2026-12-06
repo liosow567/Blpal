@@ -747,6 +747,7 @@ fun SettingsScreen(
             SettingsBackTarget.CHANGELOG_RESULT -> changelogCheckResult = null
             SettingsBackTarget.BLOCKED_LIST -> showBlockedList = false
             SettingsBackTarget.COMMENT_FRAUD_HISTORY -> showCommentFraudHistory = false
+            else -> Unit
         }
     }
 
