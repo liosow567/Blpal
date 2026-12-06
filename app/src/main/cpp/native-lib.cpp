@@ -5,6 +5,7 @@
 #include <cstring>
 #include <string>
 #include <vector>
+#include <algorithm>
 #include <android/log.h>
 
 #define LOG_TAG "blpal-native"
@@ -320,6 +321,117 @@ Java_com_android_purebilibili_core_nativebridge_NativeCore_nativeDetectCrop(
     env->ReleaseIntArrayElements(pixelsArr, p, JNI_ABORT);
     jint r[5] = {left, top, right, bottom, centerAvg};
     env->SetIntArrayRegion(out, 0, 5, r);
+    return out;
+}
+
+// ============================================================================
+// 界面渲染原生化：液态玻璃 / 壁纸可读性采样的 sRGB→线性亮度与分带统计。
+// 这些计算在 UI 合成路径上按帧/按壁纸变化触发，Kotlin 侧 Color.luminance() 每次
+// 都要走 pow(2.4) 与装箱；这里用 C++ 批量处理，Kotlin 保留等价实现作为兜底。
+// ============================================================================
+
+/** 单通道 sRGB → 线性（对齐项目 Kotlin toLinearChannel 的 0.04045 阈值）。 */
+static inline float srgbChannelToLinear(float c) {
+    return c <= 0.04045f ? c / 12.92f : std::pow((c + 0.055f) / 1.055f, 2.4f);
+}
+
+/** 单个 ARGB 像素的相对亮度，BT.709 权重。 */
+static inline float argbRelativeLuminance(uint32_t argb) {
+    float r = (float) ((argb >> 16) & 255) / 255.0f;
+    float g = (float) ((argb >> 8) & 255) / 255.0f;
+    float b = (float) (argb & 255) / 255.0f;
+    return 0.2126f * srgbChannelToLinear(r) +
+           0.7152f * srgbChannelToLinear(g) +
+           0.0722f * srgbChannelToLinear(b);
+}
+
+/**
+ * 批量计算像素平均相对亮度。
+ * applyBase=true 时先把每个像素按 baseArgb（不透明）做 source-over 合成，
+ * 复刻 WallpaperPaletteStore 的 Color(pixel).compositeOver(baseColor)。
+ */
+JNIEXPORT jfloat JNICALL
+Java_com_android_purebilibili_core_nativebridge_NativeCore_nativeAverageLuminance(
+        JNIEnv *env, jclass, jintArray pixelsArr, jint baseArgb, jboolean applyBase) {
+    jsize n = env->GetArrayLength(pixelsArr);
+    if (n <= 0) return 0.5f;
+    jint *pixels = env->GetIntArrayElements(pixelsArr, nullptr);
+    const bool blend = applyBase == JNI_TRUE;
+    const float br = (float) ((uint32_t) baseArgb >> 16 & 255) / 255.0f;
+    const float bg = (float) ((uint32_t) baseArgb >> 8 & 255) / 255.0f;
+    const float bb = (float) ((uint32_t) baseArgb & 255) / 255.0f;
+    double total = 0.0;
+    for (jsize i = 0; i < n; ++i) {
+        uint32_t argb = (uint32_t) pixels[i];
+        if (blend) {
+            float a = (float) (argb >> 24 & 255) / 255.0f;
+            float r = (float) (argb >> 16 & 255) / 255.0f;
+            float g = (float) (argb >> 8 & 255) / 255.0f;
+            float b = (float) (argb & 255) / 255.0f;
+            // source-over：结果仍按不透明输出（base 不透明）
+            r = r * a + br * (1.0f - a);
+            g = g * a + bg * (1.0f - a);
+            b = b * a + bb * (1.0f - a);
+            argb = 0xFF000000u |
+                   ((uint32_t) (int) std::lround(r * 255.0f) << 16) |
+                   ((uint32_t) (int) std::lround(g * 255.0f) << 8) |
+                   ((uint32_t) (int) std::lround(b * 255.0f));
+        }
+        total += argbRelativeLuminance(argb);
+    }
+    env->ReleaseIntArrayElements(pixelsArr, pixels, JNI_ABORT);
+    float avg = (float) (total / n);
+    return avg < 0.0f ? 0.0f : (avg > 1.0f ? 1.0f : avg);
+}
+
+/**
+ * 亮度分带统计：返回 float[3] = {low(10%), mean, high(90%)}。
+ * 复刻 WallpaperPaletteStore 对 luminances 排序后取 0.1 / average / 0.9 分位。
+ */
+JNIEXPORT jfloatArray JNICALL
+Java_com_android_purebilibili_core_nativebridge_NativeCore_nativeLuminanceBands(
+        JNIEnv *env, jclass, jintArray pixelsArr, jint baseArgb, jboolean applyBase) {
+    jfloatArray out = env->NewFloatArray(3);
+    jsize n = env->GetArrayLength(pixelsArr);
+    if (n <= 0) {
+        float z[3] = {0.5f, 0.5f, 0.5f};
+        env->SetFloatArrayRegion(out, 0, 3, z);
+        return out;
+    }
+    jint *pixels = env->GetIntArrayElements(pixelsArr, nullptr);
+    const bool blend = applyBase == JNI_TRUE;
+    const float br = (float) ((uint32_t) baseArgb >> 16 & 255) / 255.0f;
+    const float bg = (float) ((uint32_t) baseArgb >> 8 & 255) / 255.0f;
+    const float bb = (float) ((uint32_t) baseArgb & 255) / 255.0f;
+    std::vector<float> values;
+    values.reserve((size_t) n);
+    double sum = 0.0;
+    for (jsize i = 0; i < n; ++i) {
+        uint32_t argb = (uint32_t) pixels[i];
+        if (blend) {
+            float a = (float) (argb >> 24 & 255) / 255.0f;
+            float r = (float) (argb >> 16 & 255) / 255.0f;
+            float g = (float) (argb >> 8 & 255) / 255.0f;
+            float b = (float) (argb & 255) / 255.0f;
+            r = r * a + br * (1.0f - a);
+            g = g * a + bg * (1.0f - a);
+            b = b * a + bb * (1.0f - a);
+            argb = 0xFF000000u |
+                   ((uint32_t) (int) std::lround(r * 255.0f) << 16) |
+                   ((uint32_t) (int) std::lround(g * 255.0f) << 8) |
+                   ((uint32_t) (int) std::lround(b * 255.0f));
+        }
+        float lum = argbRelativeLuminance(argb);
+        values.push_back(lum);
+        sum += lum;
+    }
+    env->ReleaseIntArrayElements(pixelsArr, pixels, JNI_ABORT);
+    std::sort(values.begin(), values.end());
+    float mean = (float) (sum / n);
+    float low = values[(size_t) (((size_t) (n - 1) * 10) / 100)];
+    float high = values[(size_t) (((size_t) (n - 1) * 90) / 100)];
+    float r[3] = {low, mean, high};
+    env->SetFloatArrayRegion(out, 0, 3, r);
     return out;
 }
 
