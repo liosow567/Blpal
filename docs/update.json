@@ -2,12 +2,12 @@
   "schema": 1,
   "appId": "com.android.purebilibili.dev",
   "versionName": "0.10.5-dev",
-  "versionCode": 620,
+  "versionCode": 621,
   "releaseTag": "v0.10.5",
-  "publishedAt": "2026-12-15T00:00:00Z",
-  "releaseNotes": "鼠标滚轮方向修正；首页老设备卡顿深度优化；点击卡片可设置直接全屏；修复无法检查更新（静态清单绕开API限流）；小游戏可正常退出；versionCode提升可直接覆盖安装；历史数据本机永久保存+异常关闭不丢+同局域网账号复制。",
+  "publishedAt": "2026-12-15T09:00:00Z",
+  "releaseNotes": "永久保险库全面升级：收藏(含精确收藏时间)、点赞、投币、稍后再看全部本机永久保存，无登录也会保存历史与收藏，异常退出自动落盘，同一局域网可整份复制；连做5轮性能优化：取色RGB统计下沉C++、局域网服务移出启动主线程、落盘4次合并为1次、交互内存表加上限、native -O3编译+低端机采样降档；versionCode 621 可直接覆盖安装。",
   "downloadUrl": "https://liosow567.github.io/Blpal/BiliPai-0.10.5-%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96%E7%89%88-%E5%AE%89%E5%8D%937-32%E4%BD%8D.apk",
   "releasePageUrl": "https://liosow567.github.io/Blpal/",
-  "sizeBytes": 31105158,
-  "sha256": "bfc0d113ad4c10e4f8df47b96890dc4e68fd9986121f9e4202185cab4528b13f"
+  "sizeBytes": 31121542,
+  "sha256": "aa7fc1a27a1c035eef74257f1f14ad1a00ebe59b56d3f558dd0d871d0998151c"
 }
