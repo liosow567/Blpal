@@ -2440,6 +2440,36 @@ private val KEY_APP_FONT_WEIGHT = intPreferencesKey("app_font_weight")
             .getBoolean(CACHE_KEY_CARD_DIRECT_FULLSCREEN, false)
     }
 
+    // --- 电视模式（自动 / 强制开启 / 强制关闭），同一 APK 内的显示与操作模式 ---
+    private const val TV_MODE_PREFS = "tv_mode_prefs"
+    private const val CACHE_KEY_TV_MODE = "tv_mode"
+    private val KEY_TV_MODE = intPreferencesKey("tv_mode")
+
+    /** 读取电视模式偏好（0=自动 1=开启 2=关闭）。 */
+    fun getTvMode(context: Context): Flow<Int> = context.settingsDataStore.data
+        .map { preferences -> preferences[KEY_TV_MODE] ?: com.android.purebilibili.core.performance.TvModePolicy.MODE_AUTO }
+
+    suspend fun setTvMode(context: Context, mode: Int) {
+        val normalized = mode.coerceIn(
+            com.android.purebilibili.core.performance.TvModePolicy.MODE_AUTO,
+            com.android.purebilibili.core.performance.TvModePolicy.MODE_OFF,
+        )
+        context.settingsDataStore.edit { preferences -> preferences[KEY_TV_MODE] = normalized }
+        context.getSharedPreferences(TV_MODE_PREFS, Context.MODE_PRIVATE)
+            .edit().putInt(CACHE_KEY_TV_MODE, normalized).apply()
+        com.android.purebilibili.core.performance.TvModePolicy.apply(context, normalized)
+    }
+
+    fun getTvModeSync(context: Context): Int =
+        context.getSharedPreferences(TV_MODE_PREFS, Context.MODE_PRIVATE)
+            .getInt(CACHE_KEY_TV_MODE, com.android.purebilibili.core.performance.TvModePolicy.MODE_AUTO)
+
+    /** Application 启动时把电视模式偏好同步到内存缓存。 */
+    fun initTvModeCache(context: Context) {
+        val mode = getTvModeSync(context)
+        com.android.purebilibili.core.performance.TvModePolicy.initialize(context, mode)
+    }
+
     fun getResumePlaybackPromptEnabled(context: Context): Flow<Boolean> = context.settingsDataStore.data
         .map { preferences -> preferences[KEY_RESUME_PLAYBACK_PROMPT_ENABLED] ?: true }
 
