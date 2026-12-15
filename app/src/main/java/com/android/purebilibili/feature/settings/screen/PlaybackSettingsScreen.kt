@@ -1753,6 +1753,29 @@ private fun PlaybackInteractionSettingsSection(
             )
         }
         AppPreferenceDivider()
+        // --- 点击卡片直接进入全屏播放 ---
+        val cardDirectFullscreenEnabled by remember(context) {
+            com.android.purebilibili.core.store.SettingsManager.getCardDirectFullscreen(context)
+        }.collectAsStateWithLifecycle(initialValue = false)
+        SettingsItemAnchor("playback.card_direct_fullscreen_enabled") {
+            AppSwitchPreference(
+                icon = rememberSettingsSemanticIcon(SettingsIconRole.AUTO_PLAY_ON_OPEN),
+                title = "点击卡片直接全屏播放",
+                subtitle = if (cardDirectFullscreenEnabled) {
+                    "开启：点击视频卡片后直接进入全屏播放"
+                } else {
+                    "关闭：按视频自己的默认方式进入播放"
+                },
+                checked = cardDirectFullscreenEnabled,
+                onCheckedChange = {
+                    scope.launch {
+                        com.android.purebilibili.core.store.SettingsManager.setCardDirectFullscreen(context, it)
+                    }
+                },
+                iconTint = AppContentColors.secondaryText()
+            )
+        }
+        AppPreferenceDivider()
             SettingsItemAnchor("playback.resume_playback_prompt_enabled") {
                 AppSwitchPreference(
                     icon = rememberSettingsSemanticIcon(SettingsIconRole.RESUME_PLAYBACK_PROMPT),
