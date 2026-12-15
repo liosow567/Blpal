@@ -27,6 +27,10 @@ object LegacyDevicePerformance {
     var initialized: Boolean = false
         private set
 
+    /** 电视模式是否强制降级（大屏远场观看，关闭持续重绘的重效果）。 */
+    @Volatile
+    private var tvModeForced: Boolean = false
+
     fun detect(context: Context) {
         if (initialized) return
         val am = context.getSystemService(Context.ACTIVITY_SERVICE)
@@ -37,28 +41,36 @@ object LegacyDevicePerformance {
         initialized = true
     }
 
+    /** 电视模式开关：开启后所有重效果按低性能设备处理。 */
+    fun setTvModeForced(enabled: Boolean) {
+        tvModeForced = enabled
+    }
+
+    /** 是否应按低开销路径运行（低性能设备 或 电视模式）。 */
+    private val shouldDegrade: Boolean get() = isLowEndDevice || tvModeForced
+
     // ===== 各高开销特效的开关（老设备一律降级，新设备全开） =====
 
-    /** 首页顶部 hero 是否允许自动轮播（无限动画，老设备关闭以消除 idle 重绘）。 */
-    val allowHeroAutoAdvance: Boolean get() = !isLowEndDevice
+    /** 首页顶部 hero 是否允许自动轮播（无限动画，老设备/电视关闭以消除 idle 重绘）。 */
+    val allowHeroAutoAdvance: Boolean get() = !shouldDegrade
 
     /** 是否允许大面积软件模糊（48dp 氛围层、壁纸模糊等）。 */
-    val allowHeavyBlur: Boolean get() = !isLowEndDevice
+    val allowHeavyBlur: Boolean get() = !shouldDegrade
 
-    /** 是否允许逐帧亮度采样（PixelCopy 每帧采样，老设备关闭）。 */
-    val allowLuminanceSampling: Boolean get() = !isLowEndDevice
+    /** 是否允许逐帧亮度采样（PixelCopy 每帧采样，老设备/电视关闭）。 */
+    val allowLuminanceSampling: Boolean get() = !shouldDegrade
 
     /** 是否允许底栏选中图标无限呼吸动画。 */
-    val allowDecorativeLoop: Boolean get() = !isLowEndDevice
+    val allowDecorativeLoop: Boolean get() = !shouldDegrade
 
-    /** 首页氛围层模糊半径（老设备用 0，直接展示小图拉伸的柔和效果）。 */
-    val heroAmbientBlurDp: Float get() = if (isLowEndDevice) 0f else 48f
+    /** 首页氛围层模糊半径（老设备/电视用 0，直接展示小图拉伸的柔和效果）。 */
+    val heroAmbientBlurDp: Float get() = if (shouldDegrade) 0f else 48f
 
-    /** 壁纸模糊上限（老设备强制 0）。 */
+    /** 壁纸模糊上限（老设备/电视强制 0）。 */
     fun clampWallpaperBlur(requestedDp: Float): Float =
-        if (isLowEndDevice) 0f else requestedDp
+        if (shouldDegrade) 0f else requestedDp
 
-    /** REQ-X-03：老设备默认使用最低动画档（关闭转场变形/模糊），新设备保持系统判定档位。 */
+    /** REQ-X-03：老设备/电视默认使用最低动画档（关闭转场变形/模糊），新设备保持系统判定档位。 */
     fun clampMotionTier(tier: MotionTier): MotionTier =
-        if (isLowEndDevice) MotionTier.Reduced else tier
+        if (shouldDegrade) MotionTier.Reduced else tier
 }
