@@ -1802,7 +1802,7 @@ private fun PlaybackInteractionSettingsSection(
                 selectedValue = tvMode,
                 enabled = true,
                 onSelectionChange = { mode ->
-                    settingsScope.launch {
+                    scope.launch {
                         com.android.purebilibili.core.store.SettingsManager.setTvMode(context, mode)
                     }
                 }
