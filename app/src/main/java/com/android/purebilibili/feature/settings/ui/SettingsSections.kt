@@ -1773,6 +1773,12 @@ fun DataStorageSection(
     val showExplicitActionChevron =
         rememberAdaptiveListVisualCapabilities().showExplicitActionChevron
 
+    // 历史数据保险库：本机永久保存 / 异常关闭落盘 / 局域网账号复制（自包含 UI）。
+    val vaultContext = LocalContext.current
+    val vaultScope = rememberCoroutineScope()
+    var showHistoryVaultDialog by remember { mutableStateOf(false) }
+    var vaultMessage by remember { mutableStateOf("") }
+
     SettingsCardGroup {
         SettingClickableItem(
             icon = settingsShareVisual.icon,
@@ -1849,7 +1855,102 @@ fun DataStorageSection(
             valueFormatter = { value -> "${value.roundToInt()} GB" },
             iconTint = siblingTints[6]
         )
+        SettingsAdaptiveDivider()
+        SettingClickableItem(
+            icon = webDavVisual.icon,
+            iconPainter = webDavVisual.iconResId?.let { painterResource(id = it) },
+            title = "历史数据保险库",
+            subtitle = "本机永久保存 · 异常关闭不丢 · 同局域网复制",
+            onClick = { showHistoryVaultDialog = true },
+            iconTint = siblingTints[0],
+            showChevron = showExplicitActionChevron
+        )
     }
+
+    if (showHistoryVaultDialog) {
+        HistoryVaultDialog(
+            onDismiss = { showHistoryVaultDialog = false },
+            onMessage = { vaultMessage = it },
+        )
+    }
+    if (vaultMessage.isNotBlank()) {
+        AppAlertDialog(
+            onDismissRequest = { vaultMessage = "" },
+            title = { AppText("历史数据保险库") },
+            text = { AppText(vaultMessage) },
+            confirmButton = {
+                AppTextButton(onClick = { vaultMessage = "" }) { AppText("确定") }
+            },
+        )
+    }
+}
+
+/** 历史数据保险库对话框：展示本机账号、局域网地址，提供永久保存与局域网复制操作。 */
+@Composable
+private fun HistoryVaultDialog(
+    onDismiss: () -> Unit,
+    onMessage: (String) -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val copyClipboard = rememberClipboardCopyHandler()
+    var lanAddress by remember { mutableStateOf(com.android.purebilibili.core.store.HistoryVault.localLanAddress(context)) }
+    var running by remember { mutableStateOf(com.android.purebilibili.core.store.HistoryVault.isLanServerRunning()) }
+    var importedText by remember { mutableStateOf("") }
+
+    AppAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { AppText("历史数据保险库") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                AppText("账号：${com.android.purebilibili.core.store.HistoryVault.accountKey()}", style = MaterialTheme.typography.bodySmall)
+                AppText(
+                    "历史已本机永久保存；关机、强制停止、下滑关闭时自动落盘。清理缓存不会删除历史。",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                AppText(
+                    "局域网复制地址：$lanAddress",
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Bold,
+                )
+                AppText(
+                    "同一 Wi-Fi 下，另一台设备浏览器打开上方地址可查看本机历史；复制其 JSON 内容粘贴到下方即可导入。",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                AppTextField(
+                    value = importedText,
+                    onValueChange = { importedText = it },
+                    label = "粘贴另一台设备的历史 JSON",
+                    minLines = 3,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            AppTextButton(onClick = {
+                scope.launch {
+                    if (importedText.isNotBlank()) {
+                        val n = com.android.purebilibili.core.store.HistoryVault.importJson(context, importedText)
+                        onMessage("已合并 $n 条历史记录")
+                    } else {
+                        com.android.purebilibili.core.store.HistoryVault.persistNow(context)
+                        onMessage("历史已立即保存到本机")
+                    }
+                    onDismiss()
+                }
+            }) { AppText(if (importedText.isNotBlank()) "导入" else "立即保存") }
+        },
+        dismissButton = {
+            AppTextButton(onClick = {
+                scope.launch {
+                    val snap = com.android.purebilibili.core.store.HistoryVault.takeSnapshot(context)
+                    val jsonText = com.android.purebilibili.core.store.HistoryVault.exportJson(snap)
+                    onMessage("已导出 ${snap.entries.size} 条历史并复制到剪贴板；粘贴到另一台设备的「历史数据保险库」即可导入。")
+                    copyClipboard(jsonText, "历史数据")
+                }
+            }) { AppText("导出本机历史") }
+        },
+    )
 }
 
 @Composable
