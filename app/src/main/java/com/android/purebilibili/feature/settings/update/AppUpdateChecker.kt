@@ -103,6 +103,7 @@ internal data class AppUpdateReleaseCandidate(
 
 object AppUpdateChecker {
     private const val RELEASES_API = com.android.purebilibili.core.config.AppUpdateConfig.RELEASES_API
+    private const val UPDATE_MANIFEST_URL = com.android.purebilibili.core.config.AppUpdateConfig.UPDATE_MANIFEST_URL
     private const val CONNECT_TIMEOUT_MS = 6000
     private const val READ_TIMEOUT_MS = 8000
     private val releaseJson = Json { ignoreUnknownKeys = true }
@@ -113,8 +114,11 @@ object AppUpdateChecker {
         includePrerelease: Boolean = false
     ): Result<AppUpdateCheckResult> = withContext(Dispatchers.IO) {
         runCatching {
-            val release = fetchRemoteText(RELEASES_API, required = false)
+            // 主源：GitHub Releases API。匿名访问容易触发 403 限流，且仓库可能没有 Release。
+            val releaseFromApi = fetchRemoteText(RELEASES_API, required = false)
                 ?.let { selectLatestReleaseCandidate(it, includePrerelease = includePrerelease) }
+            // 回退源：托管在 GitHub Pages 的静态清单，不依赖 API，国内可直连。
+            val release = releaseFromApi ?: fetchReleaseFromManifest()
                 ?: throw IllegalStateException(
                     if (includePrerelease) {
                         "未获取到包含安装包的测试版 Release"
@@ -199,6 +203,50 @@ object AppUpdateChecker {
         } finally {
             connection.disconnect()
         }
+    }
+
+    /**
+     * 从静态更新清单（GitHub Pages 上的 update.json）构造 Release 候选。
+     * 用于 GitHub Releases API 触发 403 限流或仓库无 Release 时兜底，
+     * 保证「检查更新」在纯国内网络、匿名访问下也能正常工作。
+     */
+    private fun fetchReleaseFromManifest(): AppUpdateReleaseCandidate? {
+        val raw = fetchRemoteText(UPDATE_MANIFEST_URL, required = false) ?: return null
+        val obj = runCatching { releaseJson.parseToJsonElement(raw).jsonObject }.getOrNull() ?: return null
+        val versionName = obj["versionName"]?.jsonPrimitive?.content?.trim().orEmpty()
+        val versionCode = obj["versionCode"]?.jsonPrimitive?.content?.toIntOrNull() ?: 0
+        val releaseTag = obj["releaseTag"]?.jsonPrimitive?.content?.trim().orEmpty()
+        val tag = if (releaseTag.isEmpty()) versionName else releaseTag
+        val downloadUrl = obj["downloadUrl"]?.jsonPrimitive?.content?.trim().orEmpty()
+        if (versionName.isEmpty() || downloadUrl.isEmpty()) return null
+
+        val asset = AppUpdateAsset(
+            name = downloadUrl.substringAfterLast('/').substringBefore('?'),
+            downloadUrl = downloadUrl,
+            sizeBytes = obj["sizeBytes"]?.jsonPrimitive?.content?.toLongOrNull() ?: 0L,
+            contentType = "application/vnd.android.package-archive",
+            digest = obj["sha256"]?.jsonPrimitive?.content
+                ?.takeIf { it.length >= 32 }
+                ?.let { "sha256:$it" }
+                ?: "",
+        )
+        val metadata = AppReleaseBuildMetadata(
+            appId = obj["appId"]?.jsonPrimitive?.content.orEmpty(),
+            versionName = versionName,
+            versionCode = versionCode,
+            releaseTag = tag,
+        )
+        return AppUpdateReleaseCandidate(
+            tagName = tag,
+            releaseUrl = obj["releasePageUrl"]?.jsonPrimitive?.content
+                ?.takeIf { it.isNotBlank() }
+                ?: com.android.purebilibili.core.config.AppUpdateConfig.RELEASES_PAGE_URL,
+            releaseNotes = obj["releaseNotes"]?.jsonPrimitive?.content.orEmpty(),
+            publishedAt = obj["publishedAt"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() },
+            assets = listOf(asset),
+            isPrerelease = false,
+            buildMetadata = metadata,
+        )
     }
 
     internal fun normalizeVersion(version: String): String = com.android.purebilibili.data.repository.ReleaseVersionPolicy.normalizeVersion(version)
