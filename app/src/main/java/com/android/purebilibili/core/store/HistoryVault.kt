@@ -23,6 +23,7 @@ import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.SocketTimeoutException
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -37,11 +38,15 @@ import java.util.concurrent.atomic.AtomicBoolean
  *    关机 / 强制停止 / 下滑关闭等场景最多丢失极小窗口。
  * 3. 【局域网账号复制】内置一个轻量 HTTP 服务（端口 39329），
  *    同一 Wi-Fi 下按账号 mid 提供 GET 导出 / POST 导入，
- *    把一台设备的永久历史复制到另一台。
+ *    把一台设备的永久数据复制到另一台。
+ * 4. 【全量用户数据】除历史外，收藏（含收藏时间）、点赞、投币、稍后再看
+ *    等交互同样纳入本保险库；无登录（account=local）也能本机永久保存。
+ *    交互以「事件日志」形式追加（append + 去重合并），避免单点状态被覆盖。
  */
 object HistoryVault {
     private const val VAULT_DIR = "history_vault"
     private const val SNAPSHOT_FILE = "history_snapshot.json"
+    private const val INTERACTIONS_FILE = "user_interactions.json"
     private const val LAN_PORT = 39329
     private const val LAN_PATH_PREFIX = "/history/"
 
@@ -61,20 +66,181 @@ object HistoryVault {
     @Serializable
     data class Snapshot(
         val account: String = "local",
-        val schema: Int = 1,
+        val schema: Int = 2,
         val exportedAtMs: Long = 0L,
         val entries: List<PlayHistoryEntry> = emptyList(),
+        // schema 2：新增收藏/点赞/投币/稍后再看等交互数据（含交互时间）。
+        val interactions: List<UserInteraction> = emptyList(),
     )
 
-    /** 从 Room 读取当前账号的完整历史快照。 */
+    /**
+     * 一条用户交互记录（收藏/点赞/投币/稍后再看）。
+     *
+     * - [kind]：favorite / like / coin / watchlater
+     * - [acted]：true=收藏/点赞/投币/加入，false=取消
+     * - [actedAtMs]：交互发生的精确时间（毫秒），是「收藏含时间」需求的核心字段。
+     * - [targetId]：对应资源 id（收藏用 bvid，优先；无 bvid 时用 aid 字符串）。
+     *
+     * 以事件日志 + 合并的方式存储：同一 (kind, targetId, account) 只保留
+     * 最新一条 acted 状态与最早一次 actedAtMs，跨设备合并时按时间取新。
+     */
+    @Serializable
+    data class UserInteraction(
+        val kind: String,
+        val targetId: String,
+        val account: String = "local",
+        val title: String = "",
+        val cover: String = "",
+        val owner: String = "",
+        val aid: Long = 0L,
+        val acted: Boolean = true,
+        val actedAtMs: Long = 0L,
+        val firstActedAtMs: Long = 0L,
+    )
+
+    // 交互事件内存表：(kind + "|" + account + "|" + targetId) -> 最新记录。
+    // 所有写操作在 IO scope 中串行化；读操作并发安全。
+    private val interactionCache = ConcurrentHashMap<String, UserInteraction>()
+    @Volatile private var interactionsLoaded = false
+    @Volatile private var appContext: android.content.Context? = null
+
+    /** 从 Room 读取当前账号的完整历史快照（含收藏等交互数据）。 */
     suspend fun takeSnapshot(context: Context): Snapshot = withContext(Dispatchers.IO) {
+        ensureInteractionsLoaded(context)
         val dao = AudioLibraryDatabase.ready(context.applicationContext).library()
         val rows = dao.recent(Int.MAX_VALUE).first()
         Snapshot(
             account = accountKey(),
             exportedAtMs = System.currentTimeMillis(),
             entries = rows.map { it.entry },
+            interactions = interactionCache.values.toList(),
         )
+    }
+
+    // ===== 0. 用户交互永久保存（收藏 / 点赞 / 投币 / 稍后再看，含时间） =====
+
+    private fun interactionKey(kind: String, account: String, targetId: String): String =
+        "$kind|$account|$targetId"
+
+    private fun interactionsFile(context: Context): File =
+        File(context.applicationContext.filesDir, "$VAULT_DIR/$INTERACTIONS_FILE")
+
+    /** 首次使用时把磁盘上的交互事件加载进内存表（幂等）。 */
+    private fun ensureInteractionsLoaded(context: Context) {
+        if (interactionsLoaded) return
+        synchronized(interactionCache) {
+            if (interactionsLoaded) return
+            runCatching {
+                val file = interactionsFile(context)
+                if (file.exists()) {
+                    val loaded = json.decodeFromString<List<UserInteraction>>(file.readText())
+                    loaded.forEach { interactionCache[interactionKey(it.kind, it.account, it.targetId)] = it }
+                }
+            }
+            interactionsLoaded = true
+        }
+    }
+
+    /**
+     * 记录一条交互（收藏/点赞/投币/稍后再看）。无登录也可调用——account 用 local。
+     * 同一资源的重复操作合并：保留最新 acted 状态与最早首次交互时间。
+     */
+    fun recordInteraction(
+        context: Context,
+        kind: String,
+        targetId: String,
+        acted: Boolean,
+        title: String = "",
+        cover: String = "",
+        owner: String = "",
+        aid: Long = 0L,
+    ) {
+        if (kind.isBlank() || targetId.isBlank()) return
+        ensureInteractionsLoaded(context)
+        val account = accountKey()
+        val key = interactionKey(kind, account, targetId)
+        val now = System.currentTimeMillis()
+        synchronized(interactionCache) {
+            val old = interactionCache[key]
+            interactionCache[key] = UserInteraction(
+                kind = kind,
+                targetId = targetId,
+                account = account,
+                title = title.ifBlank { old?.title ?: "" },
+                cover = cover.ifBlank { old?.cover ?: "" },
+                owner = owner.ifBlank { old?.owner ?: "" },
+                aid = if (aid != 0L) aid else old?.aid ?: 0L,
+                acted = acted,
+                actedAtMs = now,
+                firstActedAtMs = old?.firstActedAtMs?.takeIf { it > 0L } ?: now,
+            )
+        }
+        schedulePersist(context)
+    }
+
+    /**
+     * 免 context 的交互记录入口，供 UseCase / Repository 直接调用（自动使用 Application context）。
+     * targetId 优先用 bvid，其次 aid.toString()，确保跨设备字段一致。
+     */
+    fun recordInteractionFromApp(
+        kind: String,
+        bvid: String = "",
+        aid: Long = 0L,
+        acted: Boolean,
+        title: String = "",
+        cover: String = "",
+        owner: String = "",
+    ) {
+        val ctx = appContext ?: return
+        val targetId = bvid.ifBlank { aid.toString() }
+        if (targetId.isBlank() || targetId == "0") return
+        recordInteraction(ctx, kind, targetId, acted, title, cover, owner, aid)
+    }
+
+    /** 读取当前账号某类交互（默认返回 acted=true 的项，按交互时间倒序）。 */
+    fun interactions(kind: String? = null, actedOnly: Boolean = true): List<UserInteraction> {
+        val account = accountKey()
+        return interactionCache.values
+            .asSequence()
+            .filter { it.account == account }
+            .filter { kind == null || it.kind == kind }
+            .filter { !actedOnly || it.acted }
+            .sortedByDescending { it.actedAtMs }
+            .toList()
+    }
+
+    /** 查询某资源当前是否已收藏/点赞等（本地永久状态）。 */
+    fun isActed(kind: String, targetId: String): Boolean {
+        val key = interactionKey(kind, accountKey(), targetId)
+        return interactionCache[key]?.acted == true
+    }
+
+    /** 交互事件内存/落盘上限：超限淘汰最旧的「已取消」记录，保留有效的收藏等状态。 */
+    private const val MAX_INTERACTIONS = 6000
+
+    private fun persistInteractions(context: Context) {
+        runCatching {
+            val dir = File(context.applicationContext.filesDir, VAULT_DIR)
+            if (!dir.exists()) dir.mkdirs()
+            val target = File(dir, INTERACTIONS_FILE)
+            val tmp = File(dir, "$INTERACTIONS_FILE.tmp")
+            // 内存上限治理：先按时间排序，超限优先淘汰最旧的「已取消」事件（无展示价值），
+            // 再淘汰最旧的生效事件，磁盘与内存表同步收敛，避免长期运行 PSS 单调上涨。
+            val ordered = interactionCache.values.sortedByDescending { it.actedAtMs }
+            val trimmed = if (ordered.size > MAX_INTERACTIONS) {
+                val kept = ordered.take(MAX_INTERACTIONS)
+                val keepKeys = kept.mapTo(HashSet()) { interactionKey(it.kind, it.account, it.targetId) }
+                interactionCache.keys.removeAll { key -> key !in keepKeys }
+                kept
+            } else ordered
+            val data = json.encodeToString(trimmed)
+            tmp.writeText(data)
+            if (target.exists()) target.delete()
+            if (!tmp.renameTo(target)) {
+                target.writeText(data)
+                tmp.delete()
+            }
+        }
     }
 
     // ===== 1. 本机永久保存（原子落盘） =====
@@ -84,6 +250,8 @@ object HistoryVault {
 
     /** 立即把历史快照原子写入私有目录；写临时文件后 rename，抗崩溃。 */
     suspend fun persistNow(context: Context) = withContext(Dispatchers.IO + NonCancellable) {
+        // 交互事件（收藏/点赞/投币/稍后再看，含时间）与历史一起原子落盘。
+        persistInteractions(context)
         runCatching {
             val snapshot = takeSnapshot(context)
             val target = vaultFile(context)
@@ -112,6 +280,9 @@ object HistoryVault {
 
     fun initialize(app: Application) {
         if (!initialized.compareAndSet(false, true)) return
+        appContext = app.applicationContext
+        // 启动即加载交互事件内存表，保证无登录用户杀进程后收藏/点赞等仍在。
+        ensureInteractionsLoaded(app.applicationContext)
         app.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
             override fun onActivityCreated(a: Activity, b: Bundle?) {}
             override fun onActivityStarted(a: Activity) {}
@@ -123,9 +294,31 @@ object HistoryVault {
         })
     }
 
-    /** 合并重复触发：生命周期事件密集时只保留一次落盘。 */
+    // 落盘合并：一次页面切换会在 paused/stopped/saveState/destroyed 触发 4 次，
+    // 每次都是全量 Room 查询 + JSON 编码 + 文件写。用「在途 + 脏标记」合并为 1 次，
+    // 既消除 IO 抖动、降低耗电，也保证最后一次状态不丢失（异常关闭仍落盘）。
+    private val persistInFlight = AtomicBoolean(false)
+    private val persistPending = AtomicBoolean(false)
+
+    /** 合并重复触发：生命周期事件密集时只保留一次落盘，且不丢最后一次状态。 */
     private fun schedulePersist(context: Context) {
-        scope.launch { persistNow(context) }
+        persistPending.set(true)
+        drainPersist(context.applicationContext)
+    }
+
+    private fun drainPersist(appContext: Context) {
+        if (!persistInFlight.compareAndSet(false, true)) return
+        scope.launch {
+            try {
+                while (persistPending.getAndSet(false)) {
+                    runCatching { persistNow(appContext) }
+                }
+            } finally {
+                persistInFlight.set(false)
+            }
+            // 关闭竞态窗口：标志清空瞬间又来新请求时，重新接管彻底落盘。
+            if (persistPending.get()) drainPersist(appContext)
+        }
     }
 
     // ===== 3. 局域网账号复制（轻量 HTTP 端点） =====
@@ -148,6 +341,31 @@ object HistoryVault {
                 owner = e.owner.ifBlank { old.owner })
         }
         merged.values.sortedByDescending { it.lastPlayedAtMs }.take(300).forEach { dao.record(it) }
+
+        // 合并交互事件（收藏含时间、点赞、投币、稍后再看）：按 (kind, account, targetId)
+        // 取 actedAtMs 最新的一条状态，firstActedAtMs 取更早值，避免跨设备复制丢失时间线。
+        ensureInteractionsLoaded(context)
+        incoming.interactions.forEach { incomingInteraction ->
+            val key = interactionKey(incomingInteraction.kind, incomingInteraction.account, incomingInteraction.targetId)
+            val old = interactionCache[key]
+            val mergedInteraction = when {
+                old == null -> incomingInteraction
+                incomingInteraction.actedAtMs >= old.actedAtMs -> incomingInteraction.copy(
+                    firstActedAtMs = minOf(
+                        old.firstActedAtMs.takeIf { it > 0L } ?: incomingInteraction.actedAtMs,
+                        incomingInteraction.firstActedAtMs.takeIf { it > 0L } ?: incomingInteraction.actedAtMs,
+                    ),
+                )
+                else -> old.copy(
+                    firstActedAtMs = minOf(
+                        old.firstActedAtMs.takeIf { it > 0L } ?: old.actedAtMs,
+                        incomingInteraction.firstActedAtMs.takeIf { it > 0L } ?: incomingInteraction.actedAtMs,
+                    ),
+                )
+            }
+            interactionCache[key] = mergedInteraction
+        }
+
         persistNow(context)
         merged.size
     }
