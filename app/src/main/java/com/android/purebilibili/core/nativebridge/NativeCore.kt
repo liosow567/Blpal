@@ -100,6 +100,19 @@ object NativeCore {
         }
     }
 
+    /**
+     * 批量统计 ARGB 像素 RGB 各通道极值，返回 {minR,minG,minB,maxR,maxG,maxB}（壁纸取色热路径）。
+     * 失败返回 null，由调用方回退 Kotlin 实现。
+     */
+    fun colorBounds(pixels: IntArray): IntArray? {
+        if (!available || pixels.isEmpty()) return null
+        return try {
+            nativeColorBounds(pixels)
+        } catch (t: Throwable) {
+            null
+        }
+    }
+
     private external fun nativeFrameDifference(current: IntArray, previous: IntArray): Float
     private external fun nativeGaussianBlur(
         pixels: IntArray, width: Int, height: Int,
@@ -109,4 +122,5 @@ object NativeCore {
     private external fun nativeDetectCrop(pixels: IntArray, width: Int, height: Int): IntArray
     private external fun nativeAverageLuminance(pixels: IntArray, baseArgb: Int, applyBase: Boolean): Float
     private external fun nativeLuminanceBands(pixels: IntArray, baseArgb: Int, applyBase: Boolean): FloatArray
+    private external fun nativeColorBounds(pixels: IntArray): IntArray
 }
