@@ -5,9 +5,9 @@
   "versionCode": 620,
   "releaseTag": "v0.10.5",
   "publishedAt": "2026-12-15T00:00:00Z",
-  "releaseNotes": "全局鼠标滚轮滚动修正；移除打赏入口；界面渲染亮度计算 C++ 原生化；首页老设备卡顿优化；支持点击卡片直接全屏播放；小游戏可正常退出；历史数据本机永久保存与局域网复制。",
+  "releaseNotes": "鼠标滚轮方向修正；首页老设备卡顿深度优化；点击卡片可设置直接全屏；修复无法检查更新（静态清单绕开API限流）；小游戏可正常退出；versionCode提升可直接覆盖安装；历史数据本机永久保存+异常关闭不丢+同局域网账号复制。",
   "downloadUrl": "https://liosow567.github.io/Blpal/BiliPai-0.10.5-%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96%E7%89%88-%E5%AE%89%E5%8D%937-32%E4%BD%8D.apk",
   "releasePageUrl": "https://liosow567.github.io/Blpal/",
   "sizeBytes": 31105158,
-  "sha256": "6fb78edab5b95c349e536f6ac3e6b8bdb9433a99a939ce58fbdb13eff6e42966"
+  "sha256": "bfc0d113ad4c10e4f8df47b96890dc4e68fd9986121f9e4202185cab4528b13f"
 }
