@@ -86,7 +86,7 @@
 
   <section class="card" id="download">
     <div class="ver">性能优化稳定版 v0.10.5 <span class="badge">最新</span></div>
-    <div class="meta">versionCode 621 · 32 位 · 安卓 7.0 及以上 · 针对 4GB 老机型与电视大屏深度优化</div>
+    <div class="meta">versionCode 622 · 32 位 · 安卓 7.0 及以上 · 针对 4GB 老机型与电视大屏深度优化（内置电视模式）</div>
     <div class="apps">
       <!-- 手机客户端 -->
       <div class="app">
@@ -95,7 +95,7 @@
         <span class="role">CLIENT · 主应用</span>
         <div class="spec">
           <b>包名</b> com.android.purebilibili.dev<br>
-          <b>版本</b> 0.10.5-dev (621)<br>
+          <b>版本</b> 0.10.5-dev (622)<br>
           <b>架构</b> armeabi-v7a (32位)<br>
           <b>系统</b> Android 7.0+<br>
           <b>大小</b> 约 28.6 MB
@@ -126,9 +126,11 @@
   <section class="card" id="changelog">
     <h2>📋 本次更新内容</h2>
     <ul>
+      <li><span class="tag">修复</span><b>「点击卡片直接全屏播放」开关失效已修复</b>：此前首页卡片跳转漏传全屏意图，开关打开也不生效；现在点开卡片即按设置直接全屏起播。</li>
+      <li><span class="tag">电视模式</span><b>新增电视模式（同一 APK，非单独版本）</b>：自动识别电视 / 大屏，也可在播放设置手动切换自动 / 开启 / 关闭；远场观看字体与弹幕合理放大、卡片更大、支持鼠标操作并保留全部功能；同时强制关闭重动画 / 模糊 / 逐帧采样，在电视低性能芯片上流畅运行。</li>
       <li><span class="tag">数据</span><b>永久保险库全面升级</b>：历史、收藏（含精确收藏时间）、点赞、投币、稍后再看全部本机永久保存；无登录也会保存；异常退出自动落盘，清理缓存不丢；同一 Wi-Fi 可整份复制到另一台设备。</li>
       <li><span class="tag">性能</span><b>连做 5 轮性能优化</b>：取色 RGB 统计下沉 C++、局域网服务移出启动主线程、落盘 4 次合并为 1 次、交互内存表加上限、native -O3 编译 + 低端机采样降档。</li>
-      <li><span class="tag">安装</span>versionCode 提升至 621，旧版可直接覆盖安装。</li>
+      <li><span class="tag">安装</span>versionCode 提升至 622，旧版可直接覆盖安装。</li>
       <li><span class="tag">性能</span>首页 idle 卡顿大幅优化：关闭老设备上的无限轮播、大面积模糊、底栏呼吸动画、逐帧亮度采样等持续重绘特效。</li>
       <li><span class="tag">老设备</span>新增统一性能策略，Android 9 / 4GB 机型自动降级重效果；新设备则完整开启硬件能力。</li>
       <li><span class="tag">设置</span>「点击卡片直接进入视频」现已可被设置搜索到；开关文案更清晰。</li>
