@@ -314,6 +314,8 @@ class PureApplication : Application(), SingletonImageLoader.Factory, ComponentCa
         }
         // 加载「点击卡片直接全屏播放」开关到内存，供纯函数导航层读取。
         com.android.purebilibili.core.store.SettingsManager.initCardDirectFullscreenCache(this)
+        // 电视模式：启动时按偏好 + 设备检测确定显示缩放与性能降级策略（同一 APK，无单独版本）。
+        com.android.purebilibili.core.store.SettingsManager.initTvModeCache(this)
         CrashReporter.installGlobalExceptionHandler()
         // Apply stored collection choices before startup work or the first screen can report.
         val agreementAccepted = UserAgreementStore.isAccepted(this)
