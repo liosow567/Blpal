@@ -1776,6 +1776,39 @@ private fun PlaybackInteractionSettingsSection(
             )
         }
         AppPreferenceDivider()
+        // --- 电视模式（同一 APK 内的显示/操作模式，自动识别电视/大屏） ---
+        val tvMode by remember(context) {
+            com.android.purebilibili.core.store.SettingsManager.getTvMode(context)
+        }.collectAsStateWithLifecycle(initialValue = com.android.purebilibili.core.store.SettingsManager.getTvModeSync(context))
+        val tvDetected = remember(context) {
+            com.android.purebilibili.core.performance.TvModePolicy.isAndroidTv(context)
+        }
+        val tvModeOptions = remember {
+            listOf(
+                AppSegmentOption(com.android.purebilibili.core.performance.TvModePolicy.MODE_AUTO, "自动"),
+                AppSegmentOption(com.android.purebilibili.core.performance.TvModePolicy.MODE_ON, "开启"),
+                AppSegmentOption(com.android.purebilibili.core.performance.TvModePolicy.MODE_OFF, "关闭"),
+            )
+        }
+        SettingsItemAnchor("playback.tv_mode") {
+            SettingsSingleChoicePreference(
+                icon = rememberSettingsSemanticIcon(SettingsIconRole.FULLSCREEN_GESTURE),
+                title = "电视模式",
+                subtitle = buildString {
+                    append("大屏远场优化：字体/弹幕放大、卡片更大、关闭重动画省电流畅；保留完整功能与鼠标操作。")
+                    if (tvDetected) append("\n已检测到电视/大屏设备，建议选“自动”。")
+                },
+                options = tvModeOptions,
+                selectedValue = tvMode,
+                enabled = true,
+                onSelectionChange = { mode ->
+                    settingsScope.launch {
+                        com.android.purebilibili.core.store.SettingsManager.setTvMode(context, mode)
+                    }
+                }
+            )
+        }
+        AppPreferenceDivider()
             SettingsItemAnchor("playback.resume_playback_prompt_enabled") {
                 AppSwitchPreference(
                     icon = rememberSettingsSemanticIcon(SettingsIconRole.RESUME_PLAYBACK_PROMPT),
