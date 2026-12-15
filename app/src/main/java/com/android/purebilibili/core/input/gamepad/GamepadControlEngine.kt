@@ -731,9 +731,11 @@ object GamepadControlEngine {
         val raw = if (vertical) v else h
         // 触控板惯性一次可上报很大的增量，夹到 ±3 格，避免一滚到底。
         val stepPx = raw.coerceIn(-3f, 3f) * stepDp * density
-        // AXIS_VSCROLL / AXIS_HSCROLL 正向表示向下 / 向右滚内容；合成拖拽的手指方向相反。
-        val dyPx = if (vertical) -stepPx else 0f
-        val dxPx = if (vertical) 0f else -stepPx
+        // 合成拖拽的手指方向：滚轮向下（AXIS_VSCROLL 正）时，期望内容向下滚动，
+        // 即手指应向上移动。部分外设/系统对 AXIS_VSCROLL 的符号约定相反，
+        // 用户实测原实现方向相反，这里改为同号以符合自然滚动方向。
+        val dyPx = if (vertical) stepPx else 0f
+        val dxPx = if (vertical) 0f else stepPx
         val axis = if (vertical) GamepadScrollAxis.VERTICAL else GamepadScrollAxis.HORIZONTAL
 
         // 锚点优先取滚轮事件的屏幕坐标；部分电视盒子鼠标不上报坐标，回退到已跟踪光标。
