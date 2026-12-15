@@ -119,10 +119,13 @@ object WallpaperPaletteStore {
                 ?: palette.dominantSwatch?.rgb ?: bitmap.getPixel((left + right - 1) / 2, (top + bottom - 1) / 2)
             val opaqueBase = request.baseColor.copy(alpha = 1f)
             colors += Color(color).compositeOver(opaqueBase)
-            val stepX = ((right - left) / 20).coerceAtLeast(1)
-            val stepY = ((bottom - top) / 20).coerceAtLeast(1)
+            // 性能优化第5轮：低端机放大采样步长（20→10 格），每带采样像素降到约 1/4，
+            // 取色是壁纸切换时的 UI 热路径，收益直接体现在首帧耗时上；高配保持精度不变。
+            val sampleCells = if (com.android.purebilibili.core.performance.LegacyDevicePerformance.isLowEndDevice) 10 else 20
+            val stepX = ((right - left) / sampleCells).coerceAtLeast(1)
+            val stepY = ((bottom - top) / sampleCells).coerceAtLeast(1)
             // 一次性收集采样像素，交给 C++ 批量做 sRGB→线性 + 分带统计（UI 渲染热路径）。
-            val sampled = ArrayList<Int>(400)
+            val sampled = ArrayList<Int>(sampleCells * sampleCells)
             for (y in top until bottom step stepY) {
                 currentCoroutineContext().ensureActive()
                 for (x in left until right step stepX) {
@@ -179,6 +182,14 @@ object WallpaperPaletteStore {
     private fun Bitmap.colorBounds(): WallpaperBackdropColorBounds {
         val pixels = IntArray(width * height)
         getPixels(pixels, 0, width, 0, 0, width, height)
+        // 渲染热路径优先走 C++ 批量通道极值统计；失败回退下面的 Kotlin 实现。
+        val native = com.android.purebilibili.core.nativebridge.NativeCore.colorBounds(pixels)
+        if (native != null && native.size == 6) {
+            return WallpaperBackdropColorBounds(
+                lower = Color(native[0], native[1], native[2]),
+                upper = Color(native[3], native[4], native[5]),
+            )
+        }
         var minRed = 255
         var minGreen = 255
         var minBlue = 255
