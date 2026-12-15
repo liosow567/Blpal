@@ -27,6 +27,11 @@ object AppUpdateConfig {
     // 反馈 / Issue 页
     const val ISSUES_URL = REPOSITORY_URL + "/issues"
 
+    // 静态更新清单（绕开 GitHub Releases API 的匿名 403 限流）。
+    // 检查更新时优先用 GitHub API；API 失败或仓库没有 Release 时回退读取本清单。
+    // 清单托管在 GitHub Pages，与下载页同一站点，国内可直连。
+    const val UPDATE_MANIFEST_URL = "https://liosow567.github.io/Blpal/update.json"
+
     // 中文更新与下载页（应用内「检查更新 → 前往发布页」会打开它）。
     // 默认使用 GitHub Pages：仓库 Public 后在 Settings → Pages 选择 /docs-update 目录即可访问。
     // 【部署到国内】把 docs-update/ 整个目录上传到任意国内静态托管（Gitee Pages /
