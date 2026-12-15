@@ -307,7 +307,11 @@ class PureApplication : Application(), SingletonImageLoader.Factory, ComponentCa
         // 历史数据永久保险库：注册生命周期落盘钩子 + 启动局域网账号复制服务。
         // 异常关闭（关机/强制停止/下滑关闭）时依赖 onActivityStopped/Destroyed 强制落盘。
         com.android.purebilibili.core.store.HistoryVault.initialize(this)
-        com.android.purebilibili.core.store.HistoryVault.startLanServer(this)
+        // 启动优化：局域网复制服务的 ServerSocket 绑定/accept 循环放到 IO 线程池，
+        // 不占用 onCreate 主线程时间片（首屏启动 KPI：onCreate 主线程阻塞 = 0）。
+        AppScope.ioScope.launch {
+            com.android.purebilibili.core.store.HistoryVault.startLanServer(this@PureApplication)
+        }
         // 加载「点击卡片直接全屏播放」开关到内存，供纯函数导航层读取。
         com.android.purebilibili.core.store.SettingsManager.initCardDirectFullscreenCache(this)
         CrashReporter.installGlobalExceptionHandler()
