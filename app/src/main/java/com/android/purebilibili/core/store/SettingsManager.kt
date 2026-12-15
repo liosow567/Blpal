@@ -2407,6 +2407,39 @@ private val KEY_APP_FONT_WEIGHT = intPreferencesKey("app_font_weight")
             .getBoolean(CACHE_KEY_CARD_DIRECT_PLAY, true)
     }
 
+    // --- 点击卡片直接进入全屏播放（默认关闭） ---
+    private const val CARD_DIRECT_FULLSCREEN_CACHE_PREFS = "card_direct_fullscreen_cache"
+    private const val CACHE_KEY_CARD_DIRECT_FULLSCREEN = "card_direct_fullscreen_enabled"
+
+    /** 纯函数导航层可读的内存缓存；Application 启动与设置变更时同步。 */
+    @Volatile
+    var cardDirectFullscreenCached: Boolean = false
+        private set
+
+    /** 从持久化缓存加载到内存（Application 启动时调用）。 */
+    fun initCardDirectFullscreenCache(context: Context) {
+        cardDirectFullscreenCached = context
+            .getSharedPreferences(CARD_DIRECT_FULLSCREEN_CACHE_PREFS, Context.MODE_PRIVATE)
+            .getBoolean(CACHE_KEY_CARD_DIRECT_FULLSCREEN, false)
+    }
+
+    private val KEY_CARD_DIRECT_FULLSCREEN = booleanPreferencesKey("card_direct_fullscreen")
+
+    fun getCardDirectFullscreen(context: Context): Flow<Boolean> = context.settingsDataStore.data
+        .map { preferences -> preferences[KEY_CARD_DIRECT_FULLSCREEN] ?: false }
+
+    suspend fun setCardDirectFullscreen(context: Context, value: Boolean) {
+        context.settingsDataStore.edit { preferences -> preferences[KEY_CARD_DIRECT_FULLSCREEN] = value }
+        context.getSharedPreferences(CARD_DIRECT_FULLSCREEN_CACHE_PREFS, Context.MODE_PRIVATE)
+            .edit().putBoolean(CACHE_KEY_CARD_DIRECT_FULLSCREEN, value).apply()
+        cardDirectFullscreenCached = value
+    }
+
+    fun getCardDirectFullscreenSync(context: Context): Boolean {
+        return context.getSharedPreferences(CARD_DIRECT_FULLSCREEN_CACHE_PREFS, Context.MODE_PRIVATE)
+            .getBoolean(CACHE_KEY_CARD_DIRECT_FULLSCREEN, false)
+    }
+
     fun getResumePlaybackPromptEnabled(context: Context): Flow<Boolean> = context.settingsDataStore.data
         .map { preferences -> preferences[KEY_RESUME_PLAYBACK_PROMPT_ENABLED] ?: true }
 
