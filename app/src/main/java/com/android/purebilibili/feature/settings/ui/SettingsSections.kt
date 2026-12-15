@@ -1860,7 +1860,7 @@ fun DataStorageSection(
             icon = webDavVisual.icon,
             iconPainter = webDavVisual.iconResId?.let { painterResource(id = it) },
             title = "历史数据保险库",
-            subtitle = "本机永久保存 · 异常关闭不丢 · 同局域网复制",
+            subtitle = "历史·收藏(含时间)·点赞·投币·稍后再看 · 永久保存 · 局域网复制",
             onClick = { showHistoryVaultDialog = true },
             iconTint = siblingTints[0],
             showChevron = showExplicitActionChevron
@@ -1905,7 +1905,8 @@ private fun HistoryVaultDialog(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 AppText("账号：${com.android.purebilibili.core.store.HistoryVault.accountKey()}", style = MaterialTheme.typography.bodySmall)
                 AppText(
-                    "历史已本机永久保存；关机、强制停止、下滑关闭时自动落盘。清理缓存不会删除历史。",
+                    "历史、收藏（含收藏时间）、点赞、投币、稍后再看均已本机永久保存；" +
+                        "关机、强制停止、下滑关闭时自动落盘，无登录也会保存。清理缓存不会删除这些数据。",
                     style = MaterialTheme.typography.bodySmall,
                 )
                 AppText(
@@ -1945,8 +1946,9 @@ private fun HistoryVaultDialog(
                 scope.launch {
                     val snap = com.android.purebilibili.core.store.HistoryVault.takeSnapshot(context)
                     val jsonText = com.android.purebilibili.core.store.HistoryVault.exportJson(snap)
-                    onMessage("已导出 ${snap.entries.size} 条历史并复制到剪贴板；粘贴到另一台设备的「历史数据保险库」即可导入。")
-                    copyClipboard(jsonText, "历史数据")
+                    val favoriteCount = snap.interactions.count { it.kind == "favorite" && it.acted }
+                    onMessage("已导出 ${snap.entries.size} 条历史、$favoriteCount 条收藏（含时间）及点赞/投币/稍后再看，并复制到剪贴板；粘贴到另一台设备的「历史数据保险库」即可导入。")
+                    copyClipboard(jsonText, "永久数据")
                 }
             }) { AppText("导出本机历史") }
         },
