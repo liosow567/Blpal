@@ -435,4 +435,47 @@ Java_com_android_purebilibili_core_nativebridge_NativeCore_nativeLuminanceBands(
     return out;
 }
 
+/**
+ * 批量统计 ARGB 像素的 RGB 各通道极值（壁纸背景色边界热路径）。
+ * 返回 6 个 int：{minR, minG, minB, maxR, maxG, maxB}。
+ * 相比 Kotlin 逐像素 Color.red/green/blue（三次掩码 + 三次方法调用），
+ * C++ 单次位运算即可完成，低端机取色路径开销显著下降。
+ */
+JNIEXPORT jintArray JNICALL
+Java_com_android_purebilibili_core_nativebridge_NativeCore_nativeColorBounds(
+        JNIEnv *env, jclass, jintArray pixelsArr) {
+    jsize n = env->GetArrayLength(pixelsArr);
+    jintArray out = env->NewIntArray(6);
+    if (out == nullptr) return nullptr;
+    jint result[6] = {255, 255, 255, 0, 0, 0};
+    if (n <= 0) {
+        env->SetIntArrayRegion(out, 0, 6, result);
+        return out;
+    }
+    jint *pixels = env->GetIntArrayElements(pixelsArr, nullptr);
+    if (pixels == nullptr) {
+        env->SetIntArrayRegion(out, 0, 6, result);
+        return out;
+    }
+    int minR = 255, minG = 255, minB = 255;
+    int maxR = 0, maxG = 0, maxB = 0;
+    for (jsize i = 0; i < n; ++i) {
+        uint32_t p = (uint32_t) pixels[i];
+        int r = (int) (p >> 16 & 255);
+        int g = (int) (p >> 8 & 255);
+        int b = (int) (p & 255);
+        if (r < minR) minR = r;
+        if (g < minG) minG = g;
+        if (b < minB) minB = b;
+        if (r > maxR) maxR = r;
+        if (g > maxG) maxG = g;
+        if (b > maxB) maxB = b;
+    }
+    env->ReleaseIntArrayElements(pixelsArr, pixels, JNI_ABORT);
+    result[0] = minR; result[1] = minG; result[2] = minB;
+    result[3] = maxR; result[4] = maxG; result[5] = maxB;
+    env->SetIntArrayRegion(out, 0, 6, result);
+    return out;
+}
+
 } // extern "C"
