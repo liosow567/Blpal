@@ -929,8 +929,11 @@ internal fun HomeCategoryPageContent(
                         val heroVisible = "home_hero_carousel" in visibleLazyItemKeys.value
                         val heroWorkAllowed = pageImageWorkAllowed && heroVisible && visualWorkActive
                         // Visible covers resume first; automatic motion shares the existing quiet window.
+                        // 老设备（4GB/10年前 CPU）强制关闭 hero 自动轮播与视频预览：
+                        // 这两项是 idle 阶段持续解码/重绘的主要来源，实测导致 77% 掉帧。
                         val heroMotionAllowed = heroWorkAllowed && auxiliaryWorkAllowed &&
-                            componentMotionEnabled && !reduceMotion
+                            componentMotionEnabled && !reduceMotion &&
+                            com.android.purebilibili.core.performance.LegacyDevicePerformance.allowHeroAutoAdvance
                         CompositionLocalProvider(LocalPageImageLoadingAllowed provides heroWorkAllowed) {
                             if (LocalConfiguration.current.screenWidthDp >= HOME_HERO_CAROUSEL_WIDE_BREAKPOINT_DP.toInt()) {
                                 // 折叠屏/平板展开态:全幅沉浸式 hero(与 TV 首页同一视觉语言)
