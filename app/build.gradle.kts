@@ -166,7 +166,8 @@ android {
         // 版本名按发行计划确定；versionCode 每次发布单调 +1
         // 规范：docs/wiki/VERSIONING.md · 更新日志：CHANGELOG.md
         // 620：提升版本号，确保能直接覆盖安装旧的 619 包（同签名下高版本覆盖低版本）。
-        versionCode = 620
+        // 621：收藏(含时间)/点赞/投币/稍后再看永久保存 + 无登录本地历史 + 5轮性能优化。
+        versionCode = 621
         versionName = "0.10.5"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
