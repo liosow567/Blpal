@@ -1809,6 +1809,46 @@ private fun PlaybackInteractionSettingsSection(
             )
         }
         AppPreferenceDivider()
+        // --- 界面引擎（XML + ViewBinding + RecyclerView 复刻版 / Compose 经典版，并行保留可切换） ---
+        val uiEngineStoredValue = remember(context) {
+            com.android.purebilibili.core.store.SettingsManager.getUiEngineSync(context).storedValue
+        }
+        val uiEngineOptions = remember {
+            listOf(
+                AppSegmentOption(0, "经典版"),
+                AppSegmentOption(1, "XML 版"),
+            )
+        }
+        SettingsItemAnchor("playback.ui_engine") {
+            SettingsSingleChoicePreference(
+                icon = rememberSettingsSemanticIcon(SettingsIconRole.FULLSCREEN_GESTURE),
+                title = "界面引擎",
+                subtitle = "XML 版：首页与播放页采用 XML + ViewBinding + RecyclerView 复刻，与经典版并行保留。切换到 XML 版后立即重启界面。",
+                options = uiEngineOptions,
+                selectedValue = uiEngineStoredValue,
+                enabled = true,
+                onSelectionChange = { value ->
+                    scope.launch {
+                        val engine = if (value == 1) {
+                            com.android.purebilibili.core.store.SettingsManager.UiEngine.XML
+                        } else {
+                            com.android.purebilibili.core.store.SettingsManager.UiEngine.COMPOSE
+                        }
+                        com.android.purebilibili.core.store.SettingsManager.setUiEngine(context, engine)
+                        if (engine == com.android.purebilibili.core.store.SettingsManager.UiEngine.XML) {
+                            val intent = android.content.Intent(
+                                context,
+                                com.android.purebilibili.xml.XmlHomeActivity::class.java
+                            )
+                            intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or
+                                android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                            runCatching { context.startActivity(intent) }
+                        }
+                    }
+                }
+            )
+        }
+        AppPreferenceDivider()
             SettingsItemAnchor("playback.resume_playback_prompt_enabled") {
                 AppSwitchPreference(
                     icon = rememberSettingsSemanticIcon(SettingsIconRole.RESUME_PLAYBACK_PROMPT),
