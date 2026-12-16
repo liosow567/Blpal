@@ -312,6 +312,12 @@ class PureApplication : Application(), SingletonImageLoader.Factory, ComponentCa
         AppScope.ioScope.launch {
             com.android.purebilibili.core.store.HistoryVault.startLanServer(this@PureApplication)
         }
+        // 播放完续播设置：把 DataStore 真源回写到同步缓存，修复「界面开启但播完不续播」的缓存不同步。
+        AppScope.ioScope.launch {
+            runCatching {
+                com.android.purebilibili.core.store.SettingsManager.healPlaybackCompletionCaches(this@PureApplication)
+            }
+        }
         // 加载「点击卡片直接全屏播放」开关到内存，供纯函数导航层读取。
         com.android.purebilibili.core.store.SettingsManager.initCardDirectFullscreenCache(this)
         // 电视模式：启动时按偏好 + 设备检测确定显示缩放与性能降级策略（同一 APK，无单独版本）。
