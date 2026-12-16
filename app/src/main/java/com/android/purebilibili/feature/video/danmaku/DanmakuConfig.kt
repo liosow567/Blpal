@@ -264,15 +264,8 @@ internal fun resolveDanmakuVisibleLineCount(
         0
     }
     val budgetedLines = requestedLines.coerceAtMost(maxLinesByBudget)
-
-    return budgetedLines.also {
-        android.util.Log.i(
-            "DanmakuConfig",
-            "DisplayArea: visibleHeight=$visibleHeightPx, estimatedLineHeight=$estimatedLineHeight, " +
-                "lineHeight=$engineLineHeight, " +
-                "ratio=$areaRatioHint -> estimated=$estimatedLines, max=$maxLinesByBudget, visible=$it"
-        )
-    }
+    // 热路径不再打 Log：横竖屏/尺寸变化时此函数会被频繁调用，日志拼串与输出会抢占主线程时间片。
+    return budgetedLines
 }
 
 internal fun resolveDanmakuHotBarReservedHeightPx(
