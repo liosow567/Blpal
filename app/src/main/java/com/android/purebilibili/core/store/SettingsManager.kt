@@ -2440,6 +2440,33 @@ private val KEY_APP_FONT_WEIGHT = intPreferencesKey("app_font_weight")
             .getBoolean(CACHE_KEY_CARD_DIRECT_FULLSCREEN, false)
     }
 
+    // --- 界面引擎（Compose 经典版 / XML 复刻版），同一 APK 内并行保留、可切换 ---
+    /** 界面引擎枚举：0=Compose 经典版（默认），1=XML+ViewBinding+RecyclerView 复刻版。 */
+    enum class UiEngine(val storedValue: Int) {
+        COMPOSE(0),
+        XML(1);
+        companion object {
+            fun from(value: Int): UiEngine = if (value == XML.storedValue) XML else COMPOSE
+        }
+    }
+    private const val UI_ENGINE_PREFS = "ui_engine_prefs"
+    private const val CACHE_KEY_UI_ENGINE = "ui_engine"
+
+    /** 同步读取当前界面引擎（供启动早期、设置页快速判断使用）。默认 Compose 经典版。 */
+    fun getUiEngineSync(context: Context): UiEngine {
+        val stored = context.getSharedPreferences(UI_ENGINE_PREFS, Context.MODE_PRIVATE)
+            .getInt(CACHE_KEY_UI_ENGINE, UiEngine.COMPOSE.storedValue)
+        return UiEngine.from(stored)
+    }
+
+    /** 切换界面引擎。调用方负责重启主界面使其生效。 */
+    fun setUiEngine(context: Context, engine: UiEngine) {
+        context.getSharedPreferences(UI_ENGINE_PREFS, Context.MODE_PRIVATE)
+            .edit().putInt(CACHE_KEY_UI_ENGINE, engine.storedValue).apply()
+    }
+
+    fun isXmlUi(context: Context): Boolean = getUiEngineSync(context) == UiEngine.XML
+
     // --- 电视模式（自动 / 强制开启 / 强制关闭），同一 APK 内的显示与操作模式 ---
     private const val TV_MODE_PREFS = "tv_mode_prefs"
     private const val CACHE_KEY_TV_MODE = "tv_mode"
@@ -2468,6 +2495,28 @@ private val KEY_APP_FONT_WEIGHT = intPreferencesKey("app_font_weight")
     fun initTvModeCache(context: Context) {
         val mode = getTvModeSync(context)
         com.android.purebilibili.core.performance.TvModePolicy.initialize(context, mode)
+    }
+
+    /**
+     * Application 启动时把「播放完续播」相关设置从 DataStore（真源）回写到同步缓存，
+     * 保证播放器结束回调读到的 autoPlay / 外部列表续播 / 完成行为与用户设置一致。
+     * 应在 IO 作用域调用（DataStore 读取为挂起操作）。
+     */
+    suspend fun healPlaybackCompletionCaches(context: Context) {
+        val data = context.settingsDataStore.data.first()
+        val autoPlay = data[KEY_AUTO_PLAY] ?: true
+        val externalContinue = data[KEY_EXTERNAL_PLAYLIST_AUTO_CONTINUE] ?: true
+        val behavior = PlaybackCompletionBehavior.fromValue(
+            data[KEY_PLAYBACK_COMPLETION_BEHAVIOR]
+                ?: PlaybackCompletionBehavior.CONTINUE_CURRENT_LOGIC.value
+        )
+        rememberPlaybackCompletionBehavior(behavior)
+        context.getSharedPreferences("auto_play_cache", Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean("auto_play_enabled", autoPlay)
+            .putBoolean(CACHE_KEY_EXTERNAL_PLAYLIST_AUTO_CONTINUE, externalContinue)
+            .putInt(CACHE_KEY_PLAYBACK_COMPLETION_BEHAVIOR, behavior.value)
+            .apply()
     }
 
     fun getResumePlaybackPromptEnabled(context: Context): Flow<Boolean> = context.settingsDataStore.data
@@ -2567,6 +2616,12 @@ private val KEY_APP_FONT_WEIGHT = intPreferencesKey("app_font_weight")
 
     fun getAutoPlay(context: Context): Flow<Boolean> = context.settingsDataStore.data
         .map { preferences -> preferences[KEY_AUTO_PLAY] ?: true }
+        .onEach { enabled ->
+            // 与 Sync（播完回调）同源：DataStore 是唯一真源，读取时回写 SP 缓存，
+            // 修复「界面显示开启但播完不续播」的缓存不同步问题。
+            context.getSharedPreferences("auto_play_cache", Context.MODE_PRIVATE)
+                .edit().putBoolean("auto_play_enabled", enabled).apply()
+        }
 
     suspend fun setAutoPlay(context: Context, value: Boolean) {
         context.settingsDataStore.edit { preferences -> preferences[KEY_AUTO_PLAY] = value }
