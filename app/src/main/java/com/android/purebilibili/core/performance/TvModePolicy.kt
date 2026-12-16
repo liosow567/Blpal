@@ -87,6 +87,16 @@ object TvModePolicy {
     fun effectiveDanmakuFontMultiplier(): Float =
         if (isTvModeActive) TV_DANMAKU_FONT_MULTIPLIER else 1f
 
+    /**
+     * 是否抑制软键盘（IME）自动弹出。
+     *
+     * 电视模式以遥控器 / 鼠标 / 外接键盘操作为主，屏幕软键盘既无必要又会遮挡远场画面，
+     * 更会在无 GMS 的 Android TV 上因焦点落到输入框时反复弹出。这里作为全局闸门：
+     * 电视模式激活时，所有输入框的「自动 requestFocus + show」路径都应跳过。
+     * 只读内存缓存，零 Context / 反射开销，可在任意线程与 Compose 中调用。
+     */
+    fun shouldSuppressIme(): Boolean = isTvModeActive
+
     /** 是否 Android TV（用于设置页副标题展示检测结论）。 */
     fun isAndroidTv(context: Context): Boolean =
         context.resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK ==
