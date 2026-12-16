@@ -170,7 +170,9 @@ android {
         // 622：修复点击卡片直接全屏播放失效 + 新增电视模式（同一 APK 大屏远场优化与性能降级）。
         // 623：修复投屏(SSDP畸形URL)/电视软键盘自动弹出/续播缓存不同步；弹幕30fps节流、滚轮连续映射、
         //      hover/骨架/视觉降级优化，修复弹幕掉帧与加载卡顿。
-        versionCode = 623
+        // 624：新增 XML + ViewBinding + RecyclerView 复刻版界面引擎（首页信息流 + 视频播放页），
+        //      与 Compose 经典版并行保留、设置页可切换。
+        versionCode = 624
         versionName = "0.10.5"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
