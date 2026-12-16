@@ -23,14 +23,16 @@ import kotlinx.coroutines.flow.update
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.sign
+import kotlin.math.sqrt
 
 private const val TAG = "GamepadControlEngine"
 private const val CURSOR_AUTO_HIDE_MS = 4_500L
 private const val HOVER_DISPATCH_INTERVAL_MS = 32L
 private const val LONG_PRESS_FULLSCREEN_MS = 520L
 private const val FULLSCREEN_STICK_SEEK_INTERVAL_MS = 320L
-/** 滚轮停止后多久结束合成拖拽并触发 fling（毫秒）。 */
-private const val MOUSE_WHEEL_SETTLE_MS = 140L
+/** 滚轮停止后多久结束合成拖拽并触发 fling（毫秒）。缩短以让惯性收尾更跟手。 */
+private const val MOUSE_WHEEL_SETTLE_MS = 90L
 
 data class GamepadCursorState(
     val visible: Boolean = false,
@@ -722,15 +724,20 @@ object GamepadControlEngine {
         if (abs(v) < 0.01f && abs(h) < 0.01f) return false
 
         val density = appContext?.resources?.displayMetrics?.density?.coerceAtLeast(1f) ?: 2f
+        // 更细腻的基础步长：单格滚轮滚动量减小，配合连续映射更跟手；
+        // 老设备略大以兼顾远场/大屏的可感知位移。
         val stepDp = if (com.android.purebilibili.core.performance.LegacyDevicePerformance.isLowEndDevice) {
-            80f
+            64f
         } else {
-            104f
+            80f
         }
         val vertical = abs(v) >= abs(h)
         val raw = if (vertical) v else h
-        // 触控板惯性一次可上报很大的增量，夹到 ±3 格，避免一滚到底。
-        val stepPx = raw.coerceIn(-3f, 3f) * stepDp * density
+        // 连续速度映射取代硬 clamp：小增量（触控板细腻滑动）近似线性跟随，
+        // 大增量用 sqrt 软饱和，既保留"快速滚很远"又不飞出，消除"一格跳很远"的不跟手感。
+        val magnitude = abs(raw)
+        val softened = if (magnitude <= 1f) magnitude else 1f + sqrt(magnitude - 1f)
+        val stepPx = sign(raw) * softened * stepDp * density
         // 合成拖拽的手指方向：滚轮向下（AXIS_VSCROLL 正）时，期望内容向下滚动，
         // 即手指应向上移动。部分外设/系统对 AXIS_VSCROLL 的符号约定相反，
         // 用户实测原实现方向相反，这里改为同号以符合自然滚动方向。
