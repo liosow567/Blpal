@@ -2,12 +2,12 @@
   "schema": 1,
   "appId": "com.android.purebilibili.dev",
   "versionName": "0.10.5-dev",
-  "versionCode": 622,
+  "versionCode": 624,
   "releaseTag": "v0.10.5",
-  "publishedAt": "2026-12-15T14:18:00Z",
-  "releaseNotes": "修复「点击卡片直接全屏播放」开关失效（首页卡片导航漏传全屏意图）；新增电视模式（同一 APK，非单独版本）：自动识别电视/大屏，远场观看字体与弹幕合理放大、卡片更大、支持鼠标操作与完整功能，并强制关闭重动画/模糊/逐帧采样以在电视低性能芯片上流畅运行；历史与收藏(含时间)/点赞/投币/稍后再看继续本机永久保存、无登录也保存；versionCode 622 可直接覆盖安装。",
+  "publishedAt": "2026-12-16T11:10:00Z",
+  "releaseNotes": "新增 XML + ViewBinding + RecyclerView 复刻版界面引擎：首页信息流与视频播放页用原生 View 体系重写，与 Compose 经典版并行保留，在「设置→播放设置→界面引擎」一键切换；XML 播放页复用 Media3 ExoPlayer 与字节弹幕引擎，保留续播/弹幕开关/返回等能力。上一轮修复(投屏/电视软键盘/续播/弹幕掉帧/滚轮手感/加载卡顿)继续保留。versionCode 624 可直接覆盖安装。",
   "downloadUrl": "https://liosow567.github.io/Blpal/BiliPai-0.10.5-%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96%E7%89%88-%E5%AE%89%E5%8D%937-32%E4%BD%8D.apk",
   "releasePageUrl": "https://liosow567.github.io/Blpal/",
-  "sizeBytes": 31121542,
-  "sha256": "19b506deff309f1935974fef7487a60a3aba1678c27fc04fd92256bbf22a0392"
+  "sizeBytes": 31125423,
+  "sha256": "55e73b8246f5833eef21ca78f025b2d1cc189b0eb5c370226645db8227b650"
 }
