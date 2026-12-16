@@ -168,7 +168,9 @@ android {
         // 620：提升版本号，确保能直接覆盖安装旧的 619 包（同签名下高版本覆盖低版本）。
         // 621：收藏(含时间)/点赞/投币/稍后再看永久保存 + 无登录本地历史 + 5轮性能优化。
         // 622：修复点击卡片直接全屏播放失效 + 新增电视模式（同一 APK 大屏远场优化与性能降级）。
-        versionCode = 622
+        // 623：修复投屏(SSDP畸形URL)/电视软键盘自动弹出/续播缓存不同步；弹幕30fps节流、滚轮连续映射、
+        //      hover/骨架/视觉降级优化，修复弹幕掉帧与加载卡顿。
+        versionCode = 623
         versionName = "0.10.5"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -288,6 +290,8 @@ android {
         buildConfig = true
         // AGP 9 defaults this off; buildTypes use resValue("string", "app_name", ...)
         resValues = true
+        // XML 版界面引擎：启用 ViewBinding（与 Compose 版并行保留，可切换）
+        viewBinding = true
     }
 
     packaging {
@@ -489,6 +493,8 @@ dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation("androidx.activity:activity-compose:1.13.0")
     implementation("androidx.appcompat:appcompat:1.7.1")  // 🚀 For AppCompatDelegate night mode
+    // XML 复刻版界面引擎：RecyclerView 卡片流（与 Compose 版并行保留）
+    implementation("androidx.recyclerview:recyclerview:1.3.0")
     implementation("androidx.webkit:webkit:1.18.0")
     implementation("androidx.biometric:biometric:1.1.0")
     implementation("androidx.compose.ui:ui")
