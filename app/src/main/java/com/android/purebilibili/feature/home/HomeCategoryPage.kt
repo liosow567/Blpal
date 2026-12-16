@@ -132,6 +132,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.ui.platform.LocalDensity
 
+/** 首页信息流中走原生非视频卡的 contentType 集合；提到顶层避免每张卡重组时重复分配。 */
+private val NATIVE_NON_VIDEO_CARD_TYPES = setOf("bangumi", "picture")
+
 internal fun resolveHomeCategoryVideoGridKey(
     video: VideoItem,
     duplicateOrdinal: Int
@@ -587,7 +590,7 @@ internal fun HomeCategoryPageContent(
         }
         val cardImageWorkAllowed = LocalPageImageLoadingAllowed.current && coverLoadingActive && cardVisible
         val cardCoverWorkAllowed = LocalPageImageLoadingAllowed.current && coverLoadingActive && coverInLoadWindow
-        val isNativeNonVideoCard = video.contentType in setOf("bangumi", "picture") ||
+        val isNativeNonVideoCard = video.contentType in NATIVE_NON_VIDEO_CARD_TYPES ||
             (video.dynamicId.isNotBlank() && !video.bvid.startsWith("BV", ignoreCase = true))
         val selecting = downloadSelection?.active == true
         val canSelect = selecting && video.supportsFeedDownload()
