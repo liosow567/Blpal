@@ -38,8 +38,9 @@ fun Modifier.mouseWheelScrollBoost(
                 if (scroll == null || scroll.y == 0f) continue
                 // 只放大纵向滚轮；横向滚轮交给 Compose 默认处理。
                 val px = scroll.y * boost
-                // 忽略极小的触控板余波，减少无意义重组。
-                if (abs(px) < 0.5f) continue
+                // 阈值降到 0.1f：触控板细腻滑动的小增量不再被丢弃，滚动更跟手；
+                // 极低噪声（<0.1）仍过滤，避免静止时的浮点抖动触发滚动。
+                if (abs(px) < 0.1f) continue
                 scrollScope.launch {
                     state.scroll(MutatePriority.UserInput) { scrollBy(px) }
                 }
