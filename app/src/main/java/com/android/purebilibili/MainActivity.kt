@@ -1151,6 +1151,25 @@ class MainActivity : AppCompatActivity() {
         VideoRepository.preloadHomeData()
         
         super.onCreate(savedInstanceState)
+
+        // 电视 / 大屏：遥控器、鼠标、外接键盘为主，屏幕软键盘无必要且遮挡远场画面。
+        // 在窗口创建的第一时间应用「永远隐藏软键盘」，避免 Activity 获得焦点时
+        // 焦点落到输入框而自动弹出 IME（电视点击视频卡片的常见键盘弹出来源）。
+        try {
+            com.android.purebilibili.core.performance.TvModePolicy.apply(
+                this,
+                com.android.purebilibili.core.store.SettingsManager.getTvModeSync(this)
+            )
+            if (com.android.purebilibili.core.performance.TvModePolicy.shouldSuppressIme()) {
+                window.setSoftInputMode(
+                    android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN or
+                        android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
+                )
+            }
+        } catch (_: Throwable) {
+            // 启动早期任何异常都不应阻断主界面。
+        }
+
         bindPerformanceCapture(kind = "main")
         lifecycleScope.launch {
             applyPreferredDisplayMode(SettingsManager.getScreenDisplayModeId(this@MainActivity).first())
