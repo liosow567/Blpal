@@ -49,6 +49,12 @@ object LegacyDevicePerformance {
     /** 是否应按低开销路径运行（低性能设备 或 电视模式）。 */
     private val shouldDegrade: Boolean get() = isLowEndDevice || tvModeForced
 
+    /**
+     * 弹幕渲染目标帧率上限。老设备/电视降到 30fps（文字光栅化开销减半，消除长帧）；
+     * 新设备返回 0 表示跟随系统 vsync（60/90/120Hz 全速）。
+     */
+    val danmakuTargetFps: Int get() = if (shouldDegrade) 30 else 0
+
     // ===== 各高开销特效的开关（老设备一律降级，新设备全开） =====
 
     /** 首页顶部 hero 是否允许自动轮播（无限动画，老设备/电视关闭以消除 idle 重绘）。 */
